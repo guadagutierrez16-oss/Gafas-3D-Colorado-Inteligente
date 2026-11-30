@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colorado Inteligente — Simulador 3D de las gafas</title>
+<style>
+:root{--bg:#e9e6df;--card:#fbfaf7;--tx:#1d1e22;--mut:#62646c;--lin:#d6d1c6;--ac:#b83a1f;--acs:#f6e1da}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:grid;height:100vh;height:100dvh;grid-template:"top top top" auto "izq esc der" 1fr / 216px 1fr 340px;gap:10px;padding:10px}
+header{grid-area:top;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:19px;letter-spacing:.02em;line-height:1.15}h1 b{color:var(--ac)}h1 small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;background:var(--card);color:var(--tx);border:1px solid var(--lin);border-radius:9px;padding:6px 11px}
+button:hover{border-color:var(--ac)}button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+button:focus-visible{outline:3px solid #2563eb;outline-offset:1px}
+button.pri{background:var(--tx);border-color:var(--tx);color:#fff;font-weight:600}button.pri.on{background:var(--ac);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--lin);border-radius:14px}
+#izq{grid-area:izq;padding:10px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#izq h2,.tit{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:700}
+#izq button{text-align:left;display:flex;gap:8px;align-items:center;padding:8px 10px}
+#escena{grid-area:esc;position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--lin);background:radial-gradient(ellipse at 50% 38%,#fbfaf8 0,#e4e0d8 55%,#c9c4ba 100%);touch-action:none;min-height:0}
+#c3d{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#etqs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#etqs text{font:700 13px system-ui,sans-serif;fill:var(--tx);paint-order:stroke;stroke:#fbfaf7;stroke-width:4px;stroke-linejoin:round}
+#etqs line{stroke:var(--ac);stroke-width:1.3}#etqs circle{fill:var(--ac)}
+#vistas{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+.fila{display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:rgba(251,250,247,.93);border:1px solid var(--lin);border-radius:12px;padding:5px 8px;pointer-events:auto}
+.fila .tit{margin-right:3px}.fila button{padding:4px 9px;font-size:13px}
+input[type=range]{accent-color:var(--ac);width:120px}
+#pip{position:absolute;right:10px;top:10px;width:238px;border-radius:12px;border:3px solid #26272c;background:#000;cursor:pointer;overflow:hidden;box-shadow:0 6px 18px #0004}
+#pip canvas{display:block;width:100%;height:auto}
+#pip span{position:absolute;left:0;top:0;background:#000b;color:#fff;font-size:11px;padding:2px 7px;border-radius:0 0 8px 0}
+#escena.ojos #pip{left:0;top:0;right:0;bottom:56px;width:auto;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;cursor:default}
+#escena.ojos #pip canvas{width:100%;height:100%;object-fit:contain}
+#escena.ojos #etqs,#escena.ojos #estado{display:none}
+#estado{position:absolute;left:10px;top:10px;max-width:calc(100% - 270px);background:rgba(251,250,247,.93);border:1px solid var(--lin);border-radius:12px;padding:7px 11px;font-size:13px}
+#estado b{color:var(--ac)}
+#tour{display:none;position:absolute;right:10px;bottom:104px;width:min(440px,calc(100% - 20px));background:#1d1e22f2;color:#fff;border-radius:14px;padding:12px 16px;z-index:3}
+#tour h3{font-size:17px;margin:2px 0 4px}#tour p{font-size:14.5px}
+#tour .paso{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#ffb09c;font-weight:700}
+#tour .barra{height:4px;background:#fff3;border-radius:3px;margin:9px 0 8px}#tour .barra i{display:block;height:100%;background:#ff6b47;border-radius:3px;width:0}
+#tour button{padding:4px 12px;background:#33353c;color:#fff;border-color:#555}
+#cursor{position:fixed;z-index:20;width:24px;height:24px;pointer-events:none;display:none;transition:left .8s cubic-bezier(.65,0,.35,1),top .8s cubic-bezier(.65,0,.35,1)}
+#der{grid-area:der;display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:4px;padding:8px 8px 0;flex-wrap:wrap}#tabs button{font-size:12.5px;padding:4px 9px}
+#cont{padding:12px 14px;overflow:auto;flex:1}
+#cont h3{font-size:17px}#cont .sub{color:var(--mut);font-size:12.5px;margin-bottom:9px}
+#cont h4{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ac);margin:11px 0 3px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 0;border-bottom:1px solid var(--lin);vertical-align:top}td+td{text-align:right;padding-left:8px}
+.tag{display:inline-block;font-size:10px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:5px;vertical-align:1px}
+.tag.ficha{background:#dcefe2;color:#17603a}.tag.est{background:#fbe9c6;color:#7a5200}.tag.diseño{background:#dde6f6;color:#23447e}
+.nota{background:var(--acs);border-radius:9px;padding:8px 10px;font-size:12.8px;margin-top:11px}
+.grande{font-size:30px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1}
+.med{height:7px;background:#e4e0d8;border-radius:4px;overflow:hidden;margin-top:2px}.med i{display:block;height:100%;background:var(--ac)}
+.cons{margin-top:7px;font-size:12.5px}.cons div:first-child{display:flex;justify-content:space-between;gap:8px}
+#mbat{height:24px;border:2px solid var(--tx);border-radius:6px;padding:2px;margin:6px 0}#mbat i{display:block;height:100%;background:#2f8f57;border-radius:3px}
+@media(max-width:1180px){#app{grid-template-columns:176px 1fr 288px}#pip{width:184px}#estado{max-width:calc(100% - 215px)}}
+@media(max-width:820px){html,body{overflow:auto}#app{display:flex;flex-direction:column;height:auto}
+ #escena{height:68vh;order:1;flex:none}header{order:0}#izq{order:2;flex-direction:row;flex-wrap:wrap}#izq h2{width:100%}#der{order:3;min-height:380px}
+ #pip{width:132px}#pip span{font-size:9px;padding:1px 4px;white-space:nowrap}#estado{max-width:calc(100% - 162px);font-size:11.5px}#vistas .fila{flex-wrap:nowrap;overflow-x:auto;max-width:100%}#vistas .fila>*{flex:none}#tour{bottom:140px}#tour p{font-size:13px}}
+#costos{position:fixed;inset:0;z-index:15;background:#0008;padding:max(14px,env(safe-area-inset-top,0px)) 16px max(14px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
+#costos[hidden]{display:none}
+#costos .caja{background:var(--card);color:var(--tx);border:1px solid var(--lin);border-radius:14px;width:min(1200px,100%);display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#costos .cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px 8px}#costos h2{font-size:20px}.filtros{display:flex;gap:5px;flex-wrap:wrap;flex:1}
+#cTot{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 8px}#cTot:empty{display:none}#cTot div{border:1px solid var(--lin);border-radius:10px;padding:5px 12px}#cTot span{display:block;font-size:11.5px;color:var(--mut)}#cTot b{font-size:18px;font-variant-numeric:tabular-nums}#cTot .fuerte{background:var(--acs)}
+#cCuerpo{overflow:auto;padding:0 16px 16px;flex:1;min-height:0}#cCuerpo h3{margin:12px 0 6px;font-size:16px}#cCuerpo h3 em{font-style:normal;color:var(--mut);margin-left:6px}
+table.ct td,table.ct th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--lin);vertical-align:top;font-size:13px}
+table.ct td:nth-child(1){width:30%}table.ct td:nth-child(2){width:24%}table.ct thead th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+table.ct tr.cat th{background:var(--acs)}table.ct td.pr{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}table.ct small{display:block;color:var(--mut);font-size:11.5px}table.ct td.pr .tag{margin:0}
+table.ct tr.ya td.pr{text-decoration:line-through;opacity:.55}table.ct input{width:20px;height:20px;accent-color:var(--ac)}
+.pie{font-size:12px;color:var(--mut);margin-top:12px}.eco p{margin-top:6px}
+@media(max-width:820px){#costos{position:fixed}table.ct thead{display:none}table.ct,table.ct tbody,table.ct tr,table.ct th{display:block}table.ct tr{border:1px solid var(--lin);border-radius:10px;margin-bottom:8px;padding:6px 10px}table.ct tr.cat{border:0;padding:0;margin-bottom:4px}
+ table.ct td{display:flex;justify-content:space-between;gap:10px;width:auto!important;padding:3px 0;border:0}table.ct td::before{content:attr(data-l);color:var(--mut);font-size:11.5px;flex:none}table.ct td:first-child{display:block}table.ct td:first-child::before{content:none}table.ct td.pr{white-space:normal;flex-wrap:wrap}
+ #costos .cab{gap:6px;padding:8px 10px}#costos h2{flex:1;font-size:17px}#cCerrar{order:1}.filtros{order:2;flex:1 0 100%}.filtros button{padding:4px 8px;font-size:12.5px}
+ #cTot{gap:5px}#cTot div{padding:3px 8px}#cTot b{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <h1><b>COLORADO INTELIGENTE</b><small>Trivia histórica de El Colorado, Formosa, con Inteligencia Artificial · Simulador de las gafas</small></h1>
+ <span class="sp"></span>
+ <button id="bPower" class="on">⏻ Encendidas</button>
+ <button id="bVoz">🔇 Activar voz</button>
+ <button id="bCostos">💲 ¿Cuánto sale?</button>
+ <button id="bTour" class="pri">▶ Recorrido: cómo funciona</button>
+</header>
+<nav id="izq" class="card"><h2>Abrí cada parte</h2></nav>
+<main id="escena">
+ <canvas id="c3d" aria-label="Modelo 3D de las gafas. Arrastrá para girar."></canvas>
+ <svg id="etqs"></svg>
+ <div id="estado"></div>
+ <div id="pip" title="Tocá para ver como si tuvieras puestas las gafas"><canvas id="cv" width="800" height="600"></canvas><span>Lo que ves con las gafas</span></div>
+ <div id="tour"><div class="paso"></div><h3></h3><p></p><div class="barra"><i></i></div>
+  <button data-t="ant">◀ Anterior</button> <button data-t="pausa">⏸ Pausa</button> <button data-t="sig">Siguiente ▶</button> <button data-t="salir">✕ Salir</button></div>
+ <div id="vistas">
+  <div class="fila"><span class="tit">Vista</span><button data-m="armado" class="on">Armadas</button><button data-m="explo">Desarmadas</button><button data-m="corte">En corte</button>
+   <span id="cExplo" hidden>Separación <input id="rExplo" type="range" min="0" max="100" value="100"></span>
+   <span id="cCorte" hidden><button data-eje="0">Costado</button><button data-eje="1">Arriba</button><button data-eje="2">Frente</button> <input id="rCorte" aria-label="Posición del corte" type="range" min="0" max="100" value="50"></span></div>
+  <div class="fila"><span class="tit">Cámara</span><button data-c="tres">3/4</button><button data-c="frente">Frente</button><button data-c="costado">Costado</button><button data-c="arriba">Arriba</button><button data-c="atras">Atrás</button><button data-c="ojos">Mis ojos 👓</button><button id="bMed">📏 Medidas</button><button id="bGira">⟳ Girar</button></div>
+ </div>
+</main>
+<aside id="der" class="card"><div id="tabs"><button data-tab="parte" class="on">Explicación</button><button data-tab="consumo">Consumo</button><button data-tab="bateria">Batería</button><button data-tab="peso">Peso</button><button data-tab="medidas">Medidas</button></div><div id="cont"></div></aside>
+</div>
+<section id="costos" role="dialog" aria-modal="true" aria-label="¿Cuánto sale?" hidden>
+ <div class="caja">
+  <div class="cab"><h2>¿Cuánto sale?</h2><div class="filtros"><button data-v="todo">Todo</button><button data-v="nec">Imprescindible</button><button data-v="opc">Opcional</button><button data-v="eco">♻️ Versión económica</button></div><button id="cCerrar">✕ Cerrar</button></div>
+  <div id="cTot"></div>
+  <div id="cCuerpo"></div>
+ </div>
+</section>
+<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 12-7 1-3.5 6.5z" fill="#fff" stroke="#111" stroke-width="1.6"/></svg>
+<script>
+"use strict";
+// ===== DATOS: una sola fuente. tipo: 'ficha' = ficha técnica, 'est' = estimación de diseño =====
+const BAT={mAh:5000,V:3.7,Wh:18.5,util:0.85,efic:0.88};
+const CONSUMO=[ // watts a 5 V / 3,3 V (carga útil), por modo
+ {id:'cm5', n:'Placa CM5',          espera:0.400*5, juego:0.900*5, t:'ficha'},
+ {id:'pant',n:'2 pantallas',        espera:1.20, juego:1.20, t:'est'},
+ {id:'cam', n:'Cámara',             espera:0,    juego:0.80, t:'est'},
+ {id:'tof', n:'Sensor de distancia',espera:0,    juego:0.00330*0+0.313, t:'ficha'},
+ {id:'imu', n:'Sensor de movimiento',espera:0.00088*3.3,juego:0.00088*3.3,t:'ficha'},
+ {id:'mic', n:'Micrófono',          espera:0.0014*3.3, juego:0.0014*3.3, t:'ficha'},
+ {id:'fan', n:'Ventilador',         espera:0.10, juego:0.30, t:'est'},
+ {id:'parl',n:'Parlantes (al hablar)',espera:0, juego:0.30, t:'est', evento:'habla'},
+ {id:'vib', n:'2 vibradores (al vibrar)',espera:0, juego:2*0.060*3, t:'ficha', evento:'vibra'},
+];
+const PESOS=[
+ ['Batería 5000 mAh',83,'ficha'],['2 pantallas',14,'ficha'],['2 vibradores',1.6,'ficha'],
+ ['Placa CM5',12,'est'],['Placa base',20,'est'],['Disipador + ventilador',15,'est'],['Cámara',4,'est'],
+ ['Sensores',2,'est'],['Micrófono',1,'est'],['2 parlantes + amplificadores',8,'est'],['2 lentes',24,'est'],
+ ['Carcasa',120,'est'],['Correas + almohadilla',70,'est'],['Cables y tornillos',12,'est']];
+const PESO_TOTAL=PESOS.reduce((a,p)=>a+p[1],0);
+const MEDIDAS=[
+ ['Visor (ancho × alto × fondo)','180 × 90 × 88 mm','diseño'],
+ ['Placa CM5','55 × 40 × 4,7 mm','ficha'],
+ ['Cada pantalla (módulo)','54,2 × 59,0 × 1,4 mm','ficha'],
+ ['Cámara gran angular','25 × 24 × 12,4 mm','ficha'],
+ ['Batería','67,4 × 54,6 × 10,1 mm','ficha'],
+ ['Sensor de distancia','6,4 × 3,0 × 1,5 mm','ficha'],
+ ['Micrófono','4,72 × 3,76 × 1 mm','ficha'],
+ ['Vibrador','Ø 10 × 2 mm','ficha'],
+ ['Centros de las lentes','63 mm','diseño']];
+
+// potencia sacada de la batería (incluye pérdida del elevador)
+function potencia(modo,ev){
+  if(modo==='apagado')return {partes:CONSUMO.map(c=>0),carga:0,bat:0};
+  const partes=CONSUMO.map(c=>c.evento&&!(ev&&ev[c.evento])?0:c[modo]);
+  const carga=partes.reduce((a,b)=>a+b,0);
+  return {partes,carga,bat:carga/BAT.efic};
+}
+const autonomiaH=w=>w>0?BAT.Wh*BAT.util/w:Infinity;
+// promedio jugando: parlantes 40 % del tiempo, vibración 3 %
+const PROM_JUEGO=(()=>{let c=0;for(const x of CONSUMO)c+=x.juego*(x.evento==='habla'?0.4:x.evento==='vibra'?0.03:1);return c/BAT.efic})();
+const PROM_ESPERA=potencia('espera').bat;
+
+// Preguntas: hechos tomados de es.wikipedia «El Colorado (Formosa)» y formosa.gob.ar
+const TRIVIA=[
+ {p:'¿Por qué la colonia se llamó «El Colorado»?',o:['Por el color de sus casas','Por el color del río Bermejo en las crecidas','Por una flor de la zona'],c:1,
+  e:'El nombre alude al color que toman las aguas del río Bermejo cuando crece.'},
+ {p:'¿Qué institución se creó el 11 de febrero de 1936?',o:['La Subcomisaría Bermejo','Una estación de tren','La primera escuela secundaria'],c:0,
+  e:'La Subcomisaría Bermejo fue la primera institución del lugar.'},
+ {p:'¿Quién trazó la colonia y le dio su nombre?',o:['Pedro Barraza','Simón Waisman','El agrimensor Oscar Gigena Centeno'],c:2,
+  e:'Fue el agrimensor Oscar Gigena Centeno.'},
+ {p:'¿En qué año El Colorado pasó a ser municipio?',o:['1936','1957','1981'],c:1,
+  e:'Pasó a la categoría de municipio el 14 de mayo de 1957.'},
+ {p:'¿En qué departamento de Formosa está El Colorado?',o:['Pirané','Patiño','Laishí'],c:0,
+  e:'Está en el departamento Pirané, en el sureste de la provincia.'},
+ {p:'¿Con qué apodo se conoce a El Colorado?',o:['La Puerta del Norte','La Perla del Sur','El Jardín del Bermejo'],c:1,
+  e:'Se la conoce como «La Perla del Sur».'},
+];
+
+const PARTES=[
+ {id:'cerebro',n:'Cerebro / placa',ico:'🧠',sub:'Raspberry Pi Compute Module 5 + placa base',
+  que:'Es el cerebro. Corre el reconocimiento de tu mano, entiende tu voz, maneja la trivia y dibuja lo que ves.',
+  como:'Recibe datos de la cámara, el micrófono y los sensores. Decide qué respondiste y manda imagen, sonido y vibración.',
+  d:[['Procesador','4 núcleos Cortex-A76 a 2,4 GHz'],['Medidas','55 × 40 × 4,7 mm'],['Consumo','0,4 A en reposo · 0,9 A trabajando (5 V)'],['IA propuesta','MediaPipe (manos: 21 puntos) y Vosk en español (39 MB)']],
+  ojo:'Todo se procesa dentro de las gafas, sin internet.'},
+ {id:'bateria',n:'Batería',ico:'🔋',sub:'Polímero de litio, atrás de la cabeza',
+  que:'Le da energía a todo. Va atrás para hacer de contrapeso del visor.',
+  como:'Un elevador pasa los 3,7 V de la batería a 5 V. Necesita además un circuito de carga y protección.',
+  d:[['Capacidad','5000 mAh · 18,5 Wh'],['Medidas','67,4 × 54,6 × 10,1 mm'],['Peso','83 g'],['Autonomía jugando','__AUT__ (estimada)']],
+  ojo:'Antes de armarla, confirmá en la ficha de la celda que entregue al menos 6 A. Una batería de litio no se perfora, no se aplasta ni se carga sin protección.'},
+ {id:'camara',n:'Cámara',ico:'📷',sub:'Camera Module 3 gran angular (sensor IMX708)',
+  que:'Es los ojos de las gafas: mira el lugar y mira tus manos.',
+  como:'Cada imagen va a la placa. La IA busca 21 puntos en tu mano y reconoce el gesto.',
+  d:[['Resolución','11,9 MP · 4608 × 2592'],['Campo de visión','102° horizontal · 67° vertical'],['Video','1080p a 50 cuadros por segundo'],['Medidas','25 × 24 × 12,4 mm']],
+  ojo:'Con una sola cámara, los dos ojos ven la misma imagen: no hay 3D real del aula.'},
+ {id:'micro',n:'Micrófono',ico:'🎙️',sub:'Micrófono digital INMP441',
+  que:'Escucha tu voz. Podés decir «opción dos» o «repetí».',
+  como:'Convierte el sonido en números. Vosk transforma esos números en texto, sin internet.',
+  d:[['Relación señal/ruido','61 dBA'],['Corriente','1,4 mA'],['Medidas','4,72 × 3,76 × 1 mm'],['Conexión','Digital I²S']],
+  ojo:'El fabricante no recomienda el INMP441 para diseños nuevos. Sirve para el prototipo; para una versión final elegí otro.'},
+ {id:'parlante',n:'Parlantes',ico:'🔊',sub:'Dos parlantes junto a las orejas + amplificadores MAX98357A',
+  que:'Hacen que las gafas hablen: leen la pregunta y te explican la respuesta.',
+  como:'La placa genera la voz, el amplificador le da fuerza y el parlante la convierte en sonido.',
+  d:[['Amplificador','hasta 3,2 W en 4 Ω a 5 V'],['Consumo del amplificador sin sonido','2,4 mA'],['Consumo al hablar','0,3 W en total (estimado)'],['Posición','Fuera del oído: seguís escuchando el aula']],
+  ojo:'Con la voz a volumen moderado cuidás el oído y la batería.'},
+ {id:'motores',n:'Motores',ico:'⚙️',sub:'2 vibradores + 1 ventilador',
+  que:'Las gafas no caminan: sus motores sirven para avisarte y para no recalentarse.',
+  como:'Al responder, vibra: un pulso si acertaste, dos si no. El ventilador saca el calor de la placa.',
+  d:[['Vibrador','Ø 10 × 2 mm · 0,8 g'],['Corriente de cada uno','60 mA a 3 V'],['Giro sin carga','14 500 rpm'],['Ventilador','30 mm, 0,3 W (estimado)']],
+  ojo:'El motor vibra porque tiene un peso descentrado que gira.'},
+ {id:'sensores',n:'Sensores',ico:'📡',sub:'Movimiento (ICM-42688-P) y distancia (VL53L5CX)',
+  que:'Saben hacia dónde girás la cabeza y a qué distancia está tu mano u otro obstáculo.',
+  como:'El sensor de movimiento mide giros y aceleración para mover la escena con vos. El de distancia mide con luz infrarroja.',
+  d:[['Movimiento','6 ejes · 0,88 mA'],['Distancia','hasta 4 m, según luz y superficie'],['Zonas de distancia','8 × 8 = 64'],['Visión del de distancia','63° en diagonal']],
+  ojo:'Con 6 ejes se sigue el giro de la cabeza. Para saber cuánto caminaste hace falta más (visión por cámara). Jugá sentado o quieto.'},
+ {id:'pantallas',n:'Pantallas y lentes',ico:'🖥️',sub:'Dos LCD de 1440 × 1440 con una lente cada uno',
+  que:'Muestran el mundo de la trivia delante de tus ojos.',
+  como:'Cada lente agranda su pantalla y hace que la veas como si estuviera lejos.',
+  d:[['Resolución por ojo','1440 × 1440'],['Zona visible','51,84 × 51,84 mm'],['Peso de cada módulo','7 g'],['Consumo de las dos','1,2 W (estimado)']],
+  ojo:'La placa de video y el cable tienen que ser compatibles con la pantalla: hace falta un adaptador. Es el punto más difícil de armar.'},
+ {id:'carcasa',n:'Carcasa',ico:'🛡️',sub:'Tapa, cuerpo, almohadilla y correas',
+  que:'Protege las piezas, tapa la luz de afuera y las sostiene en tu cabeza.',
+  como:'La tapa se abre para llegar a la electrónica. La almohadilla apoya en la cara.',
+  d:[['Material propuesto','PETG impreso en 3D'],['Peso','120 g + 70 g de correas (estimado)'],['Visor','180 × 90 × 88 mm'],['Ventilación','Ranuras arriba']],
+  ojo:'Si las usa más de una persona, limpiá la almohadilla entre turnos.'},
+];
+
+const COSTOS={"items": [["Electrónica", "Raspberry Pi CM5, 4 GB, 16 GB eMMC", "Cerebro: IA de gestos, trivia e imagen", 1, "Elemon (Buenos Aires/Córdoba, con envío)", 441700, "U", false, "Con stock al consultar. Starware lista la de 32 GB a $339.239, agotada."], ["Electrónica", "Placa base oficial CM5 IO Board", "Conecta la placa con cámara, pantallas y sensores", 1, "Elemon", 56600, "U", false, "Mide 160 × 90 mm: NO entra en el visor del simulador. Sirve para el prototipo, afuera."], ["Electrónica", "Disipador para CM5", "Saca calor de la placa", 1, "Elemon", 15400, "U", false, "Es pasivo."], ["Electrónica", "Ventilador 30 mm, 5 V", "Mueve el aire caliente", 1, "Starware", 4989, "P", false, "Agotado al consultar. Verificá que entre con el disipador."], ["Electrónica", "Kit 2 pantallas 2,9\" 1440 × 1440 + placa HDMI", "Muestran la imagen a cada ojo", 1, "Importado (eBay o similar)", 476400, "E", false, "US$123,49 + envío US$62,88 (cotizado a EE. UU.) + IVA, a dólar tarjeta. Confirmá envío a Argentina."], ["Electrónica", "Visor VR para celular (donante de lentes y correas)", "Aporta 2 lentes y correas", 1, "TodoMicro u otra tienda", 11941, "P", false, "Sin stock al consultar. Comprobá que las lentes sirvan con estas pantallas."], ["Electrónica", "Cámara Raspberry Pi 3 gran angular", "Ve las manos y el aula", 1, "Mercado Libre o importada", 110000, "E", false, "No pude leer un precio local."], ["Electrónica", "Cable de cámara para CM5 (22 a 15 pines)", "Une la cámara con la placa base", 1, "Mercado Libre", 8000, "E", false, ""], ["Electrónica", "Sensor de movimiento MPU6050", "Sigue el giro de la cabeza", 1, "TodoMicro", 6119, "P", false, "Con stock. Reemplaza al ICM-42688-P del simulador."], ["Electrónica", "Batería LiPo 3,7 V 5000 mAh (6 A o más)", "Da energía", 1, "Mercado Libre o casa de baterías", 35000, "E", false, "Pedí la ficha: tiene que entregar 6 A o más."], ["Electrónica", "Módulo cargador TP4056", "Carga la batería (1 A)", 1, "TodoMicro", 2109, "P", false, "Con stock. Tarda unas 6 h. No alimenta las gafas."], ["Electrónica", "Placa de protección 1S (6 A o más)", "Corta ante cortocircuito o descarga excesiva", 1, "Mercado Libre", 5000, "E", false, "Imprescindible por seguridad."], ["Electrónica", "Elevador 3,7 V a 5 V (5 A reales o más)", "Alimenta placa y pantallas", 1, "Mercado Libre", 25000, "E", false, "Elegilo con un docente: muchos módulos no dan lo que anuncian."], ["Electrónica", "Cable HDMI corto", "Lleva la imagen a la placa de las pantallas", 1, "Mercado Libre", 10000, "E", false, ""], ["Electrónica", "Cables, conectores, llave, fusible, termocontraíble", "Armado y corte de energía", 1, "Casa de electrónica", 20000, "E", false, "Se cotiza como un lote."], ["Carcasa", "Filamento PETG 1 kg", "Visor y tapas impresos en 3D", 1, "Printalot", 17935, "P", false, "Se usa solo una parte del rollo."], ["Carcasa", "Goma espuma, elástico y abrojo", "Almohadilla y ajuste", 1, "Mercería o librería", 12000, "E", false, "Lote."], ["Carcasa", "Tornillos, separadores y pegamento", "Sujetan las piezas", 1, "Ferretería", 6000, "E", false, "Lote."], ["Herramientas", "Kit soldador, estaño y multímetro", "Soldar y medir", 1, "Mercado Libre o ferretería", 45000, "E", false, "Un resultado de búsqueda mostraba $44.980; no pude abrir la publicación."], ["Herramientas", "Destornilladores, alicate, trincheta y pistola de silicona", "Armado", 1, "Ferretería", 25000, "E", false, "Lote."], ["Herramientas", "Fuente USB-C 5 V 5 A", "Alimentar la placa al programar", 1, "Mercado Libre", 30000, "E", false, ""], ["Herramientas", "Antiparras de protección", "Cuidar los ojos al soldar y cortar", 1, "Ferretería", 5000, "E", false, ""], ["Herramientas", "PC e impresora 3D", "Programar e imprimir", 1, "Instituto", 0, "E", false, "Supone que ya están. Si no hay impresora, mirá el servicio de impresión."], ["Servicios de IA", "MediaPipe (gestos con las manos)", "Ubica 21 puntos de la mano", 1, "Descarga gratuita", 0, "P", false, "Código abierto: $0 por mes."], ["Servicios de IA", "Vosk en español (voz a texto)", "Entiende órdenes habladas sin internet", 1, "alphacephei.com", 0, "P", true, "Licencia Apache 2.0: $0 por mes. Hace falta solo si ponés micrófono."], ["Servicios de IA", "eSpeak NG o Piper (texto a voz)", "Hace hablar a las gafas", 1, "Descarga gratuita", 0, "E", true, "Programas libres: $0 por mes. Revisá la licencia de la voz que elijas."], ["Electrónica", "Micrófono INMP441", "Responder hablando", 1, "TodoMicro", 7896, "P", true, "Sin stock. El fabricante no lo recomienda para diseños nuevos."], ["Electrónica", "Amplificador MAX98357A", "Da fuerza al sonido", 2, "CVR Electrónica", 17083, "P", true, "Agotado al consultar; compará con otras tiendas."], ["Electrónica", "Parlante chico 4 Ω 3 W", "Las gafas hablan", 2, "Casa de electrónica", 5000, "E", true, ""], ["Electrónica", "Motor vibrador de moneda 10 mm", "Avisa si acertaste", 2, "Mercado Libre", 3500, "E", true, ""], ["Electrónica", "Transistores, diodos y resistencias", "Manejan los vibradores", 1, "Casa de electrónica", 2000, "E", true, "Lote. Necesarios si ponés vibradores."], ["Electrónica", "Sensor de distancia VL53L5CX (módulo)", "Mide obstáculos", 1, "Mercado Libre o importado", 45000, "E", true, "No encontré precio local."], ["Carcasa", "Servicio de impresión 3D", "Si el instituto no tiene impresora", 1, "Taller de impresión 3D", 35000, "E", true, "Varía según horas y material."]], "eco": [["Celular con cámara y giroscopio", "Pantalla, cámara, sensores, sonido y cerebro", 1, "Uno que ya tengan", 0, "Sin giroscopio no sigue el giro de la cabeza."], ["Cartón grueso de cajas", "Cuerpo del visor", 1, "Reciclado", 0, "Dejá libre la cámara trasera."], ["2 lentes de lupas en desuso", "Enfocar la pantalla de cerca", 2, "Instituto o casa", 0, "Probá la distancia antes de pegar."], ["Correas de una mochila vieja", "Sujetar el visor", 1, "Reciclado", 0, ""], ["Goma espuma de embalaje", "Apoyo en la cara", 1, "Reciclado", 0, ""], ["Auriculares", "Escuchar la trivia (opcional)", 1, "Los que ya tengan", 0, ""], ["Trincheta, regla y pistola de silicona", "Armado", 1, "Instituto", 0, ""], ["PC del instituto", "Programar la trivia", 1, "Instituto", 0, ""], ["MediaPipe para web + voz del navegador", "Gestos y habla", 1, "Gratis", 0, "La voz sin internet depende del celular."], ["Alojamiento en GitHub Pages", "La cámara web requiere una dirección HTTPS", 1, "github.com", 0, "Para usarla sin conexión hay que programarlo."]], "ecoCompras": [["Visor VR para celular, si no hay lupas", "Reemplaza lentes y correas", 1, "TodoMicro u otra tienda", 11941, "Sin stock al consultar."], ["Abrojo y barras de silicona, si faltan", "Armado", 1, "Librería o ferretería", 8000, "Estimado."]], "reserva": 0.15, "mensual": 63};
+
+// ===== Motor 3D propio en WebGL2 (sin librerías) =====
+const M={
+ mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
+ id(){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])},
+ tr(x,y,z){const m=M.id();m[12]=x;m[13]=y;m[14]=z;return m},
+ sc(x,y,z){const m=M.id();m[0]=x;m[5]=y;m[10]=z;return m},
+ rz(a){const m=M.id(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
+ persp(f,as,n,fa){const t=1/Math.tan(f/2);return new Float32Array([t/as,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0])},
+ look(e,c){const z=V.nor(V.sub(e,c)),x=V.nor(V.cross([0,1,0],z)),y=V.cross(z,x);
+  return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1])},
+ // matriz que lleva el cilindro unitario (eje Y, de 0 a 1) del punto a al b con radio r
+ seg(a,b,r){const d=V.sub(b,a),L=Math.hypot(...d)||1e-3,y=V.mul(d,1/L),x=V.nor(V.cross(y,Math.abs(y[2])<.9?[0,0,1]:[1,0,0])),z=V.cross(x,y);
+  return new Float32Array([x[0]*r,x[1]*r,x[2]*r,0,y[0]*L,y[1]*L,y[2]*L,0,z[0]*r,z[1]*r,z[2]*r,0,a[0],a[1],a[2],1])},
+};
+const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+ dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+ nor:a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},lerp:(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]};
+
+// --- constructores de geometría: devuelven {p:[],n:[],i:[]} ---
+const G={
+ new(){return{p:[],n:[],i:[],u:null}},
+ quad(g,a,b,c,d){const n=V.nor(V.cross(V.sub(b,a),V.sub(c,a))),k=g.p.length/3;for(const v of[a,b,c,d]){g.p.push(...v);g.n.push(...n)}g.i.push(k,k+1,k+2,k,k+2,k+3)},
+ // grilla suave a partir de anillos de puntos (cada anillo cerrado)
+ loft(g,rings){const R=rings.length,N=rings[0].length,k=g.p.length/3;
+  for(let r=0;r<R;r++)for(let j=0;j<N;j++){const P=rings[r][j];
+   const du=V.sub(rings[r][(j+1)%N],rings[r][(j+N-1)%N]),dv=V.sub(rings[Math.min(r+1,R-1)][j],rings[Math.max(r-1,0)][j]);
+   g.p.push(...P);g.n.push(...V.nor(V.cross(du,dv)))}
+  for(let r=0;r<R-1;r++)for(let j=0;j<N;j++){const a=k+r*N+j,b=k+r*N+(j+1)%N,c=a+N,d=b+N;g.i.push(a,b,d,a,d,c)}return g},
+ band(g,A,B){for(let j=0;j<A.length;j++){const k=(j+1)%A.length;G.quad(g,A[j],A[k],B[k],B[j])}},
+ fan(g,ring){const c=ring.reduce((s,v)=>V.add(s,v),[0,0,0]).map(x=>x/ring.length);for(let j=0;j<ring.length;j++){const k=(j+1)%ring.length,n=V.nor(V.cross(V.sub(ring[j],c),V.sub(ring[k],c))),b=g.p.length/3;for(const v of[c,ring[j],ring[k]]){g.p.push(...v);g.n.push(...n)}g.i.push(b,b+1,b+2)}},
+ // caja redondeada en las aristas paralelas a Z
+ rbox(w,h,d,r=1,cx=0,cy=0,cz=0,g=G.new()){r=Math.min(r,w/2-.01,h/2-.01);const ring=z=>{const o=[];[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]].forEach(([sx,sy,q])=>{for(let s=0;s<=5;s++){const a=(q+s/5)*Math.PI/2;o.push([cx+sx*(w/2-r)+r*Math.cos(a),cy+sy*(h/2-r)+r*Math.sin(a),z])}});return o};
+  const A=ring(cz-d/2),B=ring(cz+d/2);G.band(g,A,B);G.fan(g,B);G.fan(g,A.slice().reverse());return g},
+ cyl(r,h,cx=0,cy=0,cz=0,axis='z',N=32,g=G.new()){const ring=t=>{const o=[];for(let j=0;j<N;j++){const a=j/N*2*Math.PI,c=r*Math.cos(a),s=r*Math.sin(a);o.push(axis==='z'?[cx+c,cy+s,cz+t]:axis==='x'?[cx+t,cy+c,cz+s]:[cx+s,cy+t,cz+c])}return o};
+  const A=ring(-h/2),B=ring(h/2);G.loft(g,[A,B]);G.fan(g,B);G.fan(g,A.slice().reverse());return g},
+ // anillo (lente, marco): perfil rectangular alrededor del eje Z
+ torus(ri,ro,d,cx,cy,cz,N=40,g=G.new()){const R=(r,z)=>{const o=[];for(let j=0;j<N;j++){const a=j/N*2*Math.PI;o.push([cx+r*Math.cos(a),cy+r*Math.sin(a),cz+z])}return o};
+  const a=R(ro,-d/2),b=R(ro,d/2),c=R(ri,d/2),e=R(ri,-d/2);G.band(g,a,b);G.band(g,b,c);G.band(g,c,e);G.band(g,e,a);return g},
+ // tubo / correa a lo largo de una curva (sección elíptica rx horizontal, ry vertical)
+ tube(pts,rx,ry=rx,g=G.new(),N=12){const cat=(p0,p1,p2,p3,t)=>[0,1,2].map(i=>.5*(2*p1[i]+(-p0[i]+p2[i])*t+(2*p0[i]-5*p1[i]+4*p2[i]-p3[i])*t*t+(-p0[i]+3*p1[i]-3*p2[i]+p3[i])*t*t*t));
+  const path=[];for(let s=0;s<pts.length-1;s++)for(let k=0;k<10;k++)path.push(cat(pts[Math.max(s-1,0)],pts[s],pts[s+1],pts[Math.min(s+2,pts.length-1)],k/10));path.push(pts[pts.length-1]);
+  let side=null;const rings=path.map((P,i)=>{const t=V.nor(V.sub(path[Math.min(i+1,path.length-1)],path[Math.max(i-1,0)]));let x=V.cross([0,1,0],t);if(Math.hypot(...x)<.2)x=side||[1,0,0];x=V.nor(x);side=x;const y=V.cross(t,x);
+    return Array.from({length:N},(_,j)=>{const a=j/N*2*Math.PI;return V.add(P,V.add(V.mul(x,rx*Math.cos(a)),V.mul(y,ry*Math.sin(a))))})});
+  G.loft(g,rings);G.fan(g,rings[rings.length-1]);G.fan(g,rings[0].slice().reverse());return g},
+ sphere(r,N=14){const rings=[];for(let i=0;i<=10;i++){const t=-Math.PI/2+i/10*Math.PI,c=Math.max(Math.cos(t),.001);rings.push(Array.from({length:N},(_,j)=>{const a=-j/N*2*Math.PI;return[r*c*Math.cos(a),r*Math.sin(t),r*c*Math.sin(a)]}))}return G.loft(G.new(),rings)},
+};
+
+const VS=`#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 uv;
+uniform mat4 VP,Mo;out vec3 W,N;out vec2 U;
+void main(){vec4 w=Mo*vec4(p,1.);W=w.xyz;N=transpose(inverse(mat3(Mo)))*n;U=uv;gl_Position=VP*w;}`;
+const FS=`#version 300 es
+precision highp float;in vec3 W,N;in vec2 U;out vec4 o;
+uniform vec3 col,eye,secCol;uniform float alpha,emis,metal,mode;uniform vec4 clip;uniform sampler2D tex;
+void main(){
+ if(clip.w<9000.&&dot(clip.xyz,W)>clip.w)discard;
+ if(mode>1.5){float d=length(U-.5)*2.;o=vec4(0.,0.,0.,alpha*max(0.,1.-d)*max(0.,1.-d));return;}
+ if(mode>.5){o=vec4(texture(tex,U).rgb,alpha);return;}
+ if(!gl_FrontFacing&&clip.w<9000.){float h=step(.5,fract((W.x+W.y+W.z)/3.2));o=vec4(secCol*(.86+.14*h),alpha);return;}
+ vec3 n=normalize(N),v=normalize(eye-W);if(dot(n,v)<0.)n=-n;
+ vec3 L1=normalize(vec3(.45,.8,.55)),L2=normalize(vec3(-.7,.25,-.4));
+ float hemi=.5+.5*n.y;
+ vec3 c=col*(.30+.26*hemi+.48*max(dot(n,L1),0.)+.22*max(dot(n,L2),0.)+.10*max(dot(n,v),0.));
+ float sp=pow(max(dot(n,normalize(L1+v)),0.),mix(24.,60.,metal))*(.16+.4*metal);
+ float rim=pow(clamp(1.-dot(n,v),0.,1.),3.)*.18;
+ c+=sp+rim;c=mix(c,col*1.15,emis);
+ o=vec4(c,alpha<.99?clamp(alpha+rim*alpha*3.,0.,1.):1.);}`;
+
+function crearGL(canvas){
+ const gl=canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,premultipliedAlpha:false});
+ if(!gl)return null;
+ const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+ const U={};for(const n of['VP','Mo','col','eye','secCol','alpha','emis','metal','mode','clip','tex'])U[n]=gl.getUniformLocation(pr,n);
+ const mesh=g=>{const va=gl.createVertexArray();gl.bindVertexArray(va);
+  const buf=(loc,data,sz)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,0,0)};
+  buf(0,g.p,3);buf(1,g.n,3);if(g.u)buf(2,g.u,2);
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(g.i),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);return{va,count:g.i.length}};
+ return{gl,U,mesh};
+}
+
+// ===== LAS GAFAS: geometría en milímetros. +Z = frente (cámara), -Z = tu cara, +X = tu izquierda =====
+const C={carc:[.88,.87,.84],carc2:[.20,.21,.24],goma:[.13,.13,.15],pcb:[.07,.38,.25],pcb2:[.10,.24,.42],chip:[.09,.09,.10],metal:[.70,.72,.75],oro:[.85,.68,.28],lente:[.55,.75,.88],bat:[.30,.42,.66],cobre:[.78,.45,.25],blanco:[.80,.80,.78],acento:[.80,.25,.13]};
+
+// contorno del visor (superelipse con hueco para la nariz)
+function perfil(z,a,b,nariz=0,N=96){return Array.from({length:N},(_,j)=>{const t=j/N*2*Math.PI,c=Math.cos(t),s=Math.sin(t),e=2/4.2;
+ const x=a*Math.sign(c)*Math.abs(c)**e;let y=b*Math.sign(s)*Math.abs(s)**e;
+ if(y<0&&nariz>0){const k=Math.exp(-((x/17)**2));y+=nariz*k*Math.min(1,-y/(b*.6))}
+ return[x,y,z]})}
+// cáscara cerrada con espesor
+function cascara(secs,esp){const g=G.new();const ext=secs.map(s=>perfil(s[0],s[1],s[2],s[3]||0)),int=secs.map(s=>perfil(s[0],s[1]-esp,s[2]-esp,s[3]||0));
+ G.loft(g,ext);G.loft(g,int.slice().reverse());G.band(g,int[0],ext[0]);G.band(g,ext[ext.length-1],int[int.length-1]);return g}
+
+function construirModelo(mk){
+ const items=[];
+ // part = botón al que pertenece; ex = desplazamiento en la vista explosionada
+ const add=(part,g,col,ex=[0,0,0],o={})=>{const it=Object.assign({part,mesh:mk(g),col,ex,metal:0,emis:0,base:null},o);
+  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<g.p.length;i++){const k=i%3;mn[k]=Math.min(mn[k],g.p[i]);mx[k]=Math.max(mx[k],g.p[i])}
+  it.centro=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];it.mn=mn;it.mx=mx;items.push(it);return it};
+
+ // --- carcasa ---
+ add('carcasa',cascara([[-34,88,43,15],[-20,90,45,12],[0,90,45,6],[18,89.5,45,0],[30,88,43.5,0]],2.5),C.carc,[0,0,0],{carc:1});
+ const tapa=cascara([[30.2,88,43.5],[35,86.5,42],[39,82,38]],2.5);
+ // placa frontal con ventana para la cámara
+ {const A=perfil(39,82,38),B=perfil(42,76,33),H=perfil(42,18,25);G.band(tapa,A,B);G.band(tapa,B,H);G.band(tapa,H,perfil(39.5,18,25));G.band(tapa,perfil(39.5,18,25),perfil(39,79.5,35.5))}
+ add('carcasa',tapa,C.carc,[0,0,112],{carc:1});
+ add('carcasa',G.torus(15,19,1.6,0,0,42,48),C.acento,[0,0,112],{carc:1});
+ add('carcasa',G.rbox(34,46,1.4,15,0,-1,41.6),C.goma,[0,0,112],{carc:1,vidrio:.34});
+ for(let i=-3;i<=3;i++)add('carcasa',G.rbox(4,1.6,18,.7,i*9,45.3,2),C.carc2,[0,26,0],{carc:1});
+ add('carcasa',cascara([[-47,79,38,19],[-42,83,41,18],[-34.2,87,42.5,15.5]],9),C.goma,[0,0,-112],{carc:1});
+ // correas
+ for(const s of[1,-1]){
+  add('carcasa',G.tube([[s*89,6,-14],[s*95,6,-50],[s*94,4,-105],[s*84,2,-160],[s*62,1,-192],[s*36,0,-205]],3,9),C.carc2,[s*55,0,-40],{carc:1});
+  add('carcasa',G.rbox(6,26,22,2.5,s*91,5,-18),C.acento,[s*40,0,0],{carc:1});
+ }
+ add('carcasa',G.tube([[0,45,-8],[0,70,-45],[0,80,-105],[0,66,-165],[0,34,-208]],11,2.4),C.carc2,[0,62,-30],{carc:1});
+
+ // --- placa y cerebro ---
+ const ZB=18;
+ add('cerebro',G.rbox(144,56,1.6,6,0,0,ZB),C.pcb,[0,0,30]);
+ add('cerebro',G.rbox(55,40,1.2,2,-42,2,ZB+2.4),C.pcb2,[0,0,52]);
+ add('cerebro',G.rbox(17,17,1.8,.5,-50,2,ZB+3.9),C.chip,[0,0,52],{metal:.4});
+ add('cerebro',G.rbox(10,13,1.4,.3,-31,7,ZB+3.7),C.chip,[0,0,52]);
+ add('cerebro',G.rbox(11,11,1.3,.3,-30,-9,ZB+3.65),C.metal,[0,0,52],{metal:.8});
+ {const g=G.new();for(let i=0;i<22;i++){G.rbox(1,2.4,.5,.2,-66+i*2.3,19.5,ZB+3.2,g);G.rbox(1,2.4,.5,.2,-66+i*2.3,-15.5,ZB+3.2,g)}add('cerebro',g,C.oro,[0,0,52],{metal:.8})}
+ {const g=G.new();[[22,19],[34,19],[46,19],[58,17],[22,-19],[58,-6],[62,6],[-8,22],[-8,-22]].forEach(([x,y])=>G.rbox(7,4,1.8,.4,x,y,ZB+1.7,g));add('cerebro',g,C.chip,[0,0,30])}
+ {const g=G.new();for(let i=0;i<16;i++)G.cyl(1,2.4,16+i*3.2,-25,ZB+2,'z',10,g);add('cerebro',g,C.oro,[0,0,30],{metal:.8})}
+
+ // disipador + ventilador (motor)
+ {const g=G.rbox(36,32,1.6,2,-45,2,ZB+6.4);for(let i=0;i<7;i++)G.rbox(1.4,32,3.4,.3,-62+i*1.9,2,ZB+8.9,g);add('motores',g,C.metal,[0,0,72],{metal:.8})}
+ add('motores',G.torus(13.5,15,5,-39,2,ZB+10,40),C.chip,[0,0,90]);
+ add('motores',G.cyl(4.6,5,-39,2,ZB+10,'z',24),C.carc2,[0,0,90]);
+ {const g=G.new();for(let k=0;k<7;k++){const a=k/7*6.2832,P=(r,t,z)=>[-39+r*Math.cos(a+t),2+r*Math.sin(a+t),ZB+10+z];const A=[P(4.4,0,-1.6),P(12.6,.18,-1),P(12.6,.5,1),P(4.4,.45,1.6)];G.quad(g,...A);}
+  add('motores',g,C.acento,[0,0,90],{gira:[-39,2,ZB+10]})}
+ for(const s of[1,-1]){
+  add('motores',G.cyl(5,2,s*85.4,-12,-17,'x',28),C.metal,[s*72,-14,0],{metal:.8,vib:1});
+  add('motores',G.cyl(2,2.4,s*85.4,-12,-17,'x',16),C.cobre,[s*72,-14,0],{metal:.8,vib:1});
+ }
+ // cámara
+ add('camara',G.rbox(25,24,1.4,2,0,8,28),C.pcb,[0,34,70]);
+ add('camara',G.rbox(14,14,5,2,0,8,31.2),C.chip,[0,34,70]);
+ add('camara',G.cyl(6.4,6.5,0,8,36.8),C.carc2,[0,34,70],{metal:.5});
+ add('camara',G.torus(4,6,1,0,8,40.3),C.metal,[0,34,70],{metal:.9});
+ add('camara',G.cyl(4,.8,0,8,40.2),C.lente,[0,34,70],{metal:1,lenteCam:1});
+ // sensores
+ add('sensores',G.rbox(14,9,1,1.5,0,-15,28),C.pcb2,[0,-30,76]);
+ add('sensores',G.rbox(6.4,3,1.5,.5,0,-15,29.4),C.chip,[0,-30,76],{metal:.5});
+ add('sensores',G.cyl(.9,.6,-1.5,-15,30.4),C.acento,[0,-30,76],{led:'tof'});
+ add('sensores',G.rbox(11,11,1,1,34,3,ZB+1.4),C.pcb2,[46,-8,48]);
+ add('sensores',G.rbox(4,4,1.2,.3,34,3,ZB+2.5),C.chip,[46,-8,48],{metal:.5});
+ // micrófono
+ add('micro',G.rbox(13,11,1,2,30,-30,27),C.pcb,[26,-56,62]);
+ add('micro',G.rbox(4.72,3.76,1,.4,30,-30,28),C.metal,[26,-56,62],{metal:.9});
+ add('micro',G.torus(.7,1.8,.8,30,-30,28.8),C.oro,[26,-56,62],{metal:.8});
+ // pantallas y lentes
+ for(const s of[1,-1]){
+  add('pantallas',G.rbox(54.24,59.02,1.36,3,s*31.5,0,9),C.chip,[s*14,0,-24]);
+  const q=G.new(),z=8.2,h=25.92,x=s*31.5;
+  G.quad(q,[x+h,-h,z],[x-h,-h,z],[x-h,h,z],[x+h,h,z]);q.u=[0,1,1,1,1,0,0,0];
+  add('pantallas',q,[0,0,0],[s*14,0,-24],{pantalla:1});
+  add('pantallas',G.torus(21,24.5,8,s*31.5,0,-22),C.carc2,[s*14,0,-68]);
+  {const g=G.new(),rings=[];for(const [r,zz] of[[.1,-27],[9,-26.4],[16,-25],[21,-22.4],[21,-21],[14,-19.6],[.1,-18.8]])rings.push(Array.from({length:40},(_,j)=>{const a=j/40*6.2832;return[s*31.5+r*Math.cos(a),r*Math.sin(a),zz]}));
+   G.loft(g,rings);add('pantallas',g,C.lente,[s*14,0,-68],{metal:1,vidrio:.45})}
+ }
+ // parlantes
+ for(const s of[1,-1]){
+  const ex=[s*100,-24,-30];
+  add('parlante',G.rbox(10,26,36,8,s*92,-14,-118),C.carc2,ex);
+  add('parlante',G.cyl(10,3,s*86.5,-14,-118,'x',32),C.metal,ex,{metal:.7,parl:1});
+  add('parlante',G.cyl(4,4,s*86,-14,-118,'x',24),C.chip,ex,{parl:1});
+  add('parlante',G.cyl(3,1,s*97.3,-14,-118,'x',20),C.acento,ex);
+  add('parlante',G.rbox(2,13,17,.6,s*85,-14,-142),C.pcb2,ex);
+ }
+ // batería
+ add('bateria',G.rbox(67.4,54.6,10.1,5,0,0,-207),C.bat,[0,0,-105],{metal:.3});
+ add('bateria',G.rbox(40,3,.8,1,0,12,-212.4),C.blanco,[0,0,-105]);
+ add('bateria',G.rbox(8,9,2.4,1,24,22,-200.5),C.oro,[0,0,-105],{metal:.7});
+ add('carcasa',G.rbox(78,66,3,12,0,0,-215),C.carc2,[0,0,-165],{carc:1});
+ add('carcasa',G.rbox(72,60,4,12,0,0,-197.5),C.goma,[0,0,-55],{carc:1});
+ add('bateria',G.tube([[26,20,-200],[52,12,-196],[84,12,-160],[94,13,-100],[94,14,-45],[84,16,-10],[72,18,12],[60,20,18]],1.4),C.acento,[0,0,0],{cable:1});
+ return items;
+}
+
+// recorridos de señal (para las bolitas de datos)
+const RUTAS={
+ camara:[[0,8,40],[0,8,27],[-12,8,22],[-42,2,22]],
+ micro:[[30,-30,29],[20,-28,22],[-8,-18,22],[-42,2,22]],
+ sensores:[[34,3,22],[12,6,22],[-42,2,22]],
+ tof:[[0,-15,30],[-14,-12,22],[-42,2,22]],
+ pantI:[[-42,2,22],[-8,10,15],[31.5,10,9]],
+ pantD:[[-42,2,22],[-38,0,15],[-31.5,0,9]],
+ parlI:[[-42,2,22],[40,24,16],[80,20,-4],[95,10,-60],[92,-14,-118]],
+ parlD:[[-42,2,22],[-76,16,10],[-90,12,-40],[-95,8,-80],[-92,-14,-118]],
+ vibI:[[-42,2,22],[40,-24,16],[85,-12,-17]],
+ vibD:[[-42,2,22],[-74,-14,8],[-85,-12,-17]],
+ energia:[[24,22,-200],[52,12,-196],[94,13,-100],[84,16,-10],[60,20,18],[-42,2,22]],
+};
+
+// mano de 21 puntos (como MediaPipe). ext = cuánto está estirado cada dedo [pulgar..meñique]
+function mano(ext,pinza){
+ const P=[[0,0,0]];
+ const dedos=[{b:[22,16,0],d:[.75,.62,0],l:[22,18,15]},{b:[17,48,0],d:[.16,1,0],l:[24,17,14]},{b:[2,52,0],d:[0,1,0],l:[27,19,15]},{b:[-12,49,0],d:[-.12,1,0],l:[25,18,14]},{b:[-25,42,0],d:[-.28,1,0],l:[19,14,13]}];
+ dedos.forEach((f,i)=>{let p=f.b.slice();P.push(p);const dir=V.nor(f.d),c=1-ext[i];let ang=0;
+  for(let k=0;k<3;k++){ang+=c*(i?1.45:.75);const dd=i?V.add(V.mul(dir,Math.cos(ang)),[0,0,-Math.sin(ang)]):V.nor(V.lerp(dir,[-.9,.35,-.35],Math.min(1,ang/2.2)));p=V.add(p,V.mul(dd,f.l[k]));P.push(p)}});
+ if(pinza>0){const m=V.add(V.lerp(P[4],P[8],.5),[0,0,-8]);for(const [a,w] of[[4,1],[3,.5],[8,1],[7,.55],[6,.2]])P[a]=V.lerp(P[a],m,w*pinza)}
+ return P}
+const HUESOS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+const GESTOS={abierta:[1,1,1,1,1],uno:[0,1,0,0,0],dos:[0,1,1,0,0],tres:[0,1,1,1,0],pulgar:[1,0,0,0,0]};
+
+// ===== LÓGICA: juego, escena, paneles y recorrido =====
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const num=(x,d=1)=>x.toFixed(d).replace('.',',');
+const horas=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+PARTES.forEach(p=>p.d.forEach(f=>f[1]=f[1].replace('__AUT__',horas(autonomiaH(PROM_JUEGO)))));
+
+const E={on:true,modo:'armado',explo:1,eje:0,corte:.5,sel:null,tab:'parte',voz:false,medidas:false,gira:false,inmersivo:true,
+ bat:100,acel:1,ojos:false,t:0,exploA:0,openA:0};
+
+// ---------- voz (usa la voz instalada en el equipo) y sonidos ----------
+let vozES=null;const synth=window.speechSynthesis;
+function buscarVoz(){if(!synth)return;const v=synth.getVoices().filter(v=>/^es/i.test(v.lang));
+ vozES=v.find(x=>x.localService&&/AR|419|US|MX/.test(x.lang))||v.find(x=>x.localService)||v[0]||null}
+if(synth){buscarVoz();synth.onvoiceschanged=buscarVoz}
+function decir(t){if(!E.voz||!synth)return;synth.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[«»]/g,''));u.lang=vozES?vozES.lang:'es-AR';if(vozES)u.voice=vozES;u.rate=1.03;synth.speak(u)}
+function callar(){synth&&synth.cancel()}
+let ac=null;
+function tono(f,dur,cuando=0,tipo='sine',vol=.12){if(!E.voz)return;ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+cuando;o.type=tipo;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}
+
+// ---------- juego ----------
+const J={i:0,fase:'pregunta',t:0,elegida:null,puntos:0,total:0,turno:0,usuario:false};
+const DUR={pregunta:6,gesto:3.2,respuesta:6};
+function fase(f){J.fase=f;J.t=0;const q=TRIVIA[J.i];
+ if(f==='pregunta'){J.elegida=null;J.usuario=false;if(!tour.activo)decir(q.p+' Opción uno: '+q.o[0]+'. Dos: '+q.o[1]+'. Tres: '+q.o[2])}
+ if(f==='gesto'&&J.elegida===null)J.elegida=(J.turno%3===2)?(q.c+1)%3:q.c;
+ if(f==='respuesta'){const ok=J.elegida===q.c;J.total++;if(ok)J.puntos++;
+  if(ok){tono(660,.18);tono(990,.28,.16)}else{tono(220,.2,0,'square',.07);tono(180,.3,.24,'square',.07)}
+  if(!tour.activo)decir((ok?'¡Muy bien! ':'Casi. ')+q.e)}}
+function responder(k){if(!E.on||J.fase==='respuesta')return;J.elegida=k;J.usuario=true;fase('gesto');J.elegida=k}
+function avanzarJuego(dt){if(!E.on||tour.activo)return;J.t+=dt;if(J.t<DUR[J.fase])return;
+ if(J.fase==='pregunta')fase('gesto');else if(J.fase==='gesto')fase('respuesta');else{J.i=(J.i+1)%TRIVIA.length;J.turno++;fase('pregunta')}}
+const hablando=()=>E.on&&((J.fase==='pregunta'&&J.t<5)||(J.fase==='respuesta'&&J.t<4));
+const vibrando=()=>{if(!E.on||J.fase!=='respuesta')return false;const ok=J.elegida===TRIVIA[J.i].c;return ok?J.t<.8:(J.t<.35||(J.t>.6&&J.t<.95))};
+const modoE=()=>E.on?'juego':'apagado';
+
+// ---------- pantalla: lo que ve quien usa las gafas ----------
+const cv=$('#cv'),cx=cv.getContext('2d');
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function texto(t,x,y,w,lh){const ps=t.split(' ');let l='';for(const p of ps){if(cx.measureText(l+p).width>w&&l){cx.fillText(l.trim(),x,y);y+=lh;l=''}l+=p+' '}cx.fillText(l.trim(),x,y);return y}
+const OPC=i=>({x:90,y:250+i*74,w:620,h:62});
+function dibujarPantalla(t){
+ if(!E.on){cx.fillStyle='#050506';cx.fillRect(0,0,800,600);cx.fillStyle='#666';cx.font='600 30px system-ui';cx.textAlign='center';cx.fillText('Gafas apagadas',400,305);cx.textAlign='left';return}
+ const mx=Math.sin(t*.45)*30,my=Math.sin(t*.31)*8; // la escena se mueve con tu cabeza
+ if(E.inmersivo){ // paisaje ilustrado
+  let g=cx.createLinearGradient(0,0,0,330);g.addColorStop(0,'#5a9fd4');g.addColorStop(1,'#f4d9a8');cx.fillStyle=g;cx.fillRect(0,0,800,600);
+  cx.fillStyle='#ffe9a8';cx.beginPath();cx.arc(650+mx*.3,110+my,38,0,7);cx.fill();
+  cx.fillStyle='#41693a';for(let i=-2;i<24;i++){const x=i*40+mx*.6,y=312+my+((i*37)%5)*5;cx.beginPath();cx.arc(x,y,32+((i*13)%4)*4,0,7);cx.fill()}
+  cx.fillStyle='#6d8a3e';cx.fillRect(0,325+my,800,300);
+  cx.fillStyle='#a8452a';cx.beginPath();cx.moveTo(-40,430+my);cx.bezierCurveTo(220+mx,350+my,520+mx,470+my,840,370+my);cx.lineTo(840,500+my);cx.bezierCurveTo(520+mx,610+my,220+mx,480+my,-40,570+my);cx.fill();
+  cx.strokeStyle='#d98162';cx.lineWidth=3;for(let i=0;i<7;i++){const x=((i*137+t*40)%900)-50,y=462+my+Math.sin(x/130)*22+(i%3)*17;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+46,y-4);cx.stroke()}
+ }else{ // modo mixto: el aula vista por la cámara
+  cx.fillStyle='#c9c2b2';cx.fillRect(0,0,800,600);cx.fillStyle='#8d7b63';cx.fillRect(0,430+my,800,200);
+  cx.fillStyle='#2f5946';cx.fillRect(110+mx,90+my,420,190);cx.strokeStyle='#9a6b3d';cx.lineWidth=10;cx.strokeRect(110+mx,90+my,420,190);
+  cx.fillStyle='#bfe0ef';cx.fillRect(600+mx,80+my,150,200);cx.strokeStyle='#eee';cx.lineWidth=7;cx.strokeRect(600+mx,80+my,150,200);cx.beginPath();cx.moveTo(675+mx,80+my);cx.lineTo(675+mx,280+my);cx.stroke();
+  cx.fillStyle='#7a5535';for(const x of[40,300,560]){cx.fillRect(x+mx*1.5,440+my,200,22);cx.fillRect(x+20+mx*1.5,460+my,14,140);cx.fillRect(x+166+mx*1.5,460+my,14,140)}}
+ const q=TRIVIA[J.i];
+ cx.fillStyle='rgba(18,18,22,.84)';rr(60,56,680,430,22);cx.fill();
+ cx.fillStyle='#ff8a68';cx.font='700 19px system-ui';cx.fillText('COLORADO INTELIGENTE  ·  Pregunta '+(J.i+1)+' de '+TRIVIA.length,90,95);
+ cx.textAlign='right';cx.fillStyle='#fff';cx.fillText('Puntos: '+J.puntos+'/'+J.total,710,127);cx.textAlign='left';
+ cx.fillStyle='#fff';cx.font='700 29px system-ui';texto(q.p,90,170,620,36);
+ q.o.forEach((o,i)=>{const r=OPC(i);let f='rgba(255,255,255,.12)';
+  if(J.fase!=='pregunta'&&J.elegida===i)f='#c7631f';
+  if(J.fase==='respuesta'){if(i===q.c)f='#23804a';else if(i===J.elegida)f='#a32d22'}
+  cx.fillStyle=f;rr(r.x,r.y,r.w,r.h,14);cx.fill();
+  if(J.fase==='gesto'&&J.elegida===i){cx.fillStyle='#fff';cx.fillRect(r.x+12,r.y+r.h-7,(r.w-24)*Math.min(1,J.t/DUR.gesto),4)}
+  cx.fillStyle='#fff';cx.font='700 24px system-ui';cx.fillText((i+1)+'.',r.x+18,r.y+39);cx.font='500 22px system-ui';cx.fillText(o,r.x+56,r.y+39);
+  if(J.fase==='respuesta'&&(i===q.c||i===J.elegida))cx.fillText(i===q.c?'✓':'✗',r.x+r.w-38,r.y+39)});
+ // franja inferior
+ cx.fillStyle='rgba(18,18,22,.84)';rr(60,500,530,84,18);cx.fill();cx.fillStyle='#fff';cx.font='500 19px system-ui';
+ const sub=J.fase==='pregunta'?'Mostrá 1, 2 o 3 dedos para responder.':J.fase==='gesto'?'Gesto detectado: '+(J.elegida+1)+' dedo'+(J.elegida?'s':'')+'. Mantené la mano…':(J.elegida===q.c?'¡Muy bien! ':'Casi. ')+q.e;
+ texto(sub,80,532,495,25);
+ // mano detectada (21 puntos)
+ const H=manoActual(t),P=H.P.map(p=>[678+p[0]*.88,578-p[1]*.88]);
+ cx.strokeStyle='#4cf0c0';cx.lineWidth=5;cx.lineCap='round';for(const[a,b]of HUESOS){cx.beginPath();cx.moveTo(...P[a]);cx.lineTo(...P[b]);cx.stroke()}
+ cx.fillStyle='#fff';for(const p of P){cx.beginPath();cx.arc(p[0],p[1],4.5,0,7);cx.fill()}
+}
+cv.addEventListener('click',ev=>{if(!E.ojos)return;ev.stopPropagation();const r=cv.getBoundingClientRect(),s=Math.min(r.width/800,r.height/600),x=(ev.clientX-r.left-(r.width-800*s)/2)/s,y=(ev.clientY-r.top-(r.height-600*s)/2)/s;
+ for(let i=0;i<3;i++){const o=OPC(i);if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)responder(i)}});
+let manoExt=[1,1,1,1,1];
+function manoActual(t){return{P:mano(manoExt,0)}}
+function animarMano(dt){const obj=J.fase==='gesto'?GESTOS[['uno','dos','tres'][J.elegida]]:J.fase==='respuesta'&&J.elegida===TRIVIA[J.i].c?GESTOS.pulgar:GESTOS.abierta;
+ manoExt=manoExt.map((v,i)=>v+(obj[i]-v)*Math.min(1,dt*9))}
+
+// ---------- escena 3D ----------
+const canvas=$('#c3d'),R=crearGL(canvas);
+let items=[],esf,cil,sombra,texId,VPm;
+const CAM={yaw:.74,pit:.24,dist:700,obj:[0,-18,-48]},META={...CAM,obj:[...CAM.obj]};
+const VISTAS={tres:[.74,.24,700,[0,-18,-48]],frente:[0,.04,500,[0,0,0]],costado:[Math.PI/2,.05,620,[0,5,-85]],arriba:[Math.PI/2,1.5,660,[0,0,-85]],atras:[Math.PI,.16,590,[0,0,-90]]};
+const FOCO={cerebro:[.42,.22,370,[-14,0,40]],bateria:[2.55,.25,370,[0,0,-255]],camara:[.55,.2,330,[0,24,78]],micro:[.5,-.05,255,[44,-66,80]],
+ parlante:[1.3,.12,520,[40,-30,-135]],motores:[.42,.24,500,[0,-8,34]],sensores:[.75,.05,370,[18,-20,78]],pantallas:[2.75,.18,430,[0,0,-30]],carcasa:[.85,.32,860,[0,6,-85]]};
+function irA(v){const[y,p,d,o]=v;let dy=y-CAM.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));META.yaw=CAM.yaw+dy;META.pit=p;META.dist=d;META.obj=[...o]}
+if(R){
+ const gl=R.gl;items=construirModelo(R.mesh);esf=R.mesh(G.sphere(1));cil=R.mesh(G.cyl(1,1,0,.5,0,'y',12));
+ const q=G.new();G.quad(q,[-1,0,1],[1,0,1],[1,0,-1],[-1,0,-1]);q.u=[0,0,1,0,1,1,0,1];sombra=R.mesh(q);
+ texId=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texId);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+}else $('#estado').textContent='Este navegador no tiene WebGL2: probá con Chrome, Edge o Firefox actualizado.';
+
+function dibujar(mesh,Mo,col,alpha=1,emis=0,metal=0,mode=0){const{gl,U}=R;gl.uniformMatrix4fv(U.Mo,false,Mo);gl.uniform3fv(U.col,col);gl.uniform1f(U.alpha,alpha);gl.uniform1f(U.emis,emis);gl.uniform1f(U.metal,metal);gl.uniform1f(U.mode,mode);gl.bindVertexArray(mesh.va);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0)}
+const bola=(p,r,col,a=1,e=.7)=>dibujar(esf,M.mul(M.tr(...p),M.sc(r,r,r)),col,a,e);
+const barra=(a,b,r,col,al=1,e=.5)=>dibujar(cil,M.seg(a,b,r),col,al,e);
+function enRuta(pts,u){const L=[];let T=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(...V.sub(pts[i],pts[i-1]));L.push(l);T+=l}let s=u*T;for(let i=0;i<L.length;i++){if(s<=L[i])return V.lerp(pts[i],pts[i+1],s/L[i]);s-=L[i]}return pts[pts.length-1]}
+function rutasActivas(){if(!E.on||E.exploA>.05)return[];if(tour.activo)return PASOS[tour.i].rutas||[];
+ if(E.sel){return({cerebro:['camara','micro','sensores','pantI','pantD'],bateria:['energia'],camara:['camara'],micro:['micro'],parlante:['parlI','parlD'],motores:['vibI','vibD'],sensores:['sensores','tof'],pantallas:['pantI','pantD'],carcasa:[]})[E.sel]}
+ const r=['camara','sensores','pantI','pantD','energia'];if(hablando())r.push('parlI','parlD');if(vibrando())r.push('vibI','vibD');return r}
+const PUNTA=p=>[-6+p[0]*.66,-88+p[1]*.66,128+p[2]*.66];
+function verMano(){if(!E.on||E.modo!=='armado')return false;if(tour.activo)return!!PASOS[tour.i].mano;return!E.sel}
+
+function render(){
+ const{gl,U}=R,dpr=Math.min(devicePixelRatio||1,calidad),W=Math.round(canvas.clientWidth*dpr),H=Math.round(canvas.clientHeight*dpr);
+ if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+ gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const as=W/H,fov=.56,dist=CAM.dist*(1+E.exploA*.38)*Math.max(1,1.15/as);
+ const eye=V.add(CAM.obj,[dist*Math.cos(CAM.pit)*Math.sin(CAM.yaw),dist*Math.sin(CAM.pit),dist*Math.cos(CAM.pit)*Math.cos(CAM.yaw)]);
+ VPm=M.mul(M.persp(fov,as,10,4000),M.look(eye,CAM.obj));
+ gl.uniformMatrix4fv(U.VP,false,VPm);gl.uniform3fv(U.eye,eye);gl.uniform3fv(U.secCol,[.80,.27,.15]);gl.uniform1i(U.tex,0);
+ // plano de corte
+ let clip=[0,0,0,1e4];
+ if(E.modo==='corte'){const rango=[[-100,100],[-65,85],[-222,45]][E.eje],d=rango[0]+(rango[1]-rango[0])*E.corte;clip=[+(E.eje===0),+(E.eje===1),+(E.eje===2),d]}
+ gl.uniform4f(U.clip,0,0,0,1e4);
+ // sombra suave
+ gl.depthMask(false);dibujar(sombra,M.mul(M.tr(0,-118-E.exploA*70,-85),M.sc(170,1,210+E.exploA*90)),[0,0,0],.24,0,0,2);gl.depthMask(true);
+ gl.uniform4f(U.clip,...clip);
+ gl.bindTexture(gl.TEXTURE_2D,texId);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
+ const vib=vibrando();
+ const lista=items.map(it=>{
+  let off=V.mul(it.ex,E.exploA),alpha=1,emis=it.emis,col=it.col,mode=0;
+  const mio=E.sel&&it.part===E.sel;
+  // al abrir una parte: la carcasa se vuelve transparente y la pieza sale un poco
+  if(E.sel&&E.sel!=='carcasa'){if(!mio)alpha=it.carc?.075:.17;else{off=V.add(off,V.mul(it.ex,(1-E.exploA)*.62*E.openA))}}
+  if(E.sel==='carcasa'){if(it.carc)off=V.add(off,V.mul(it.ex,(1-E.exploA)*.75*E.openA));else alpha=.3}
+  if(it.vidrio)alpha=Math.min(alpha,it.vidrio);
+  if(mio&&!it.carc)emis=.16+.12*Math.sin(E.t*4);
+  if(it.pantalla){mode=1}
+  if(it.led){emis=E.on?.8:0;if(!E.on)col=[.25,.1,.1]}
+  if(it.lenteCam&&E.on)emis=.25+.2*Math.sin(E.t*3);
+  let Mo=M.tr(...off);
+  if(it.gira){const c=it.gira;Mo=M.mul(Mo,M.mul(M.tr(...c),M.mul(M.rz(giro),M.tr(-c[0],-c[1],-c[2]))))}
+  if(it.vib&&vib)Mo=M.mul(M.tr(Math.sin(E.t*190)*.8,Math.cos(E.t*170)*1.1,0),Mo);
+  if(it.parl&&hablando()){off=[Math.sign(it.centro[0])*Math.abs(Math.sin(E.t*38))*.9,0,0];Mo=M.mul(M.tr(...off),Mo)}
+  if(it.cable&&(E.exploA>.05||(E.sel==='carcasa')))alpha=Math.min(alpha,Math.max(0,1-E.exploA*4)*.5);
+  return{it,Mo,col,alpha,emis,mode}});
+ for(const o of lista)if(o.alpha>.99)dibujar(o.it.mesh,o.Mo,o.col,1,o.emis,o.it.metal,o.mode);
+ gl.depthMask(false);
+ const tr=lista.filter(o=>o.alpha<=.99&&o.alpha>.01).sort((a,b)=>Math.hypot(...V.sub(b.it.centro,eye))-Math.hypot(...V.sub(a.it.centro,eye)));
+ for(const o of tr)dibujar(o.it.mesh,o.Mo,o.col,o.alpha,o.emis,o.it.metal,o.mode);
+ gl.depthMask(true);gl.uniform4f(U.clip,0,0,0,1e4);
+ // datos viajando
+ gl.disable(gl.DEPTH_TEST);
+ for(const k of rutasActivas()){const pts=RUTAS[k],col=k==='energia'?[.95,.62,.05]:/pant|parl|vib/.test(k)?[.85,.2,.1]:[.0,.55,.78];
+  for(let i=1;i<pts.length;i++)barra(pts[i-1],pts[i],.45,col,.32);
+  for(let j=0;j<4;j++)bola(enRuta(pts,(E.t*.55+j/4)%1),2.3,col,.95)}
+ gl.enable(gl.DEPTH_TEST);
+ // mano frente a la cámara
+ if(verMano()){const P=mano(manoExt,0).map(p=>PUNTA(V.add(p,[Math.sin(E.t*1.3)*3,Math.sin(E.t*1.9)*3,0])));
+  for(const[a,b]of HUESOS)barra(P[a],P[b],3.2,[.87,.64,.48],1,.12);P.forEach(p=>bola(p,4.4,[.05,.52,.45],1,.45));
+  gl.depthMask(false);for(const i of[0,4,8,12,16,20])barra([0,8,41],P[i],.35,[0,.55,.78],.35);gl.depthMask(true)}
+ // campo de visión de la cámara
+ if((E.sel==='camara'||(tour.activo&&PASOS[tour.i].fov))&&E.modo==='armado'){const o=[0,8,41+E.openA*(E.sel==='camara'?43:0)],oy=E.sel==='camara'?8+E.openA*21:8,L=E.sel==='camara'?70:80,hx=Math.tan(51*Math.PI/180)*L,hy=Math.tan(33.5*Math.PI/180)*L,a=[0,oy,o[2]];
+  const e=[[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]].map(([x,y])=>[x,oy+y,o[2]+L]);e.forEach((p,i)=>{barra(a,p,.5,[0,.55,.78],.8);barra(p,e[(i+1)%4],.5,[0,.55,.78],.8)})}
+ // ondas de sonido: salen de los parlantes / llegan al micrófono
+ const onda=(c,n,r,al)=>{const N=28;for(let j=0;j<N;j++){const a=j/N*6.283,b=(j+1)/N*6.283,P=t=>n==='x'?[c[0],c[1]+r*Math.cos(t),c[2]+r*Math.sin(t)]:[c[0]+r*Math.cos(t),c[1]+r*Math.sin(t),c[2]];barra(P(a),P(b),.55,[.8,.25,.13],al)}};
+ if(hablando()&&E.modo==='armado'&&(!E.sel||E.sel==='parlante')&&(!tour.activo||PASOS[tour.i].ondas))for(const s of[1,-1])for(let k=0;k<3;k++){const u=(E.t*.9+k/3)%1,x=E.sel?E.openA*100:0;gl.depthMask(false);onda([s*(100+x+u*34),-14-(E.sel?E.openA*15:0),-118-(E.sel?E.openA*18:0)],'x',8+u*22,.65*(1-u));gl.depthMask(true)}
+ if(E.modo==='armado'&&(E.sel==='micro'||(tour.activo&&PASOS[tour.i].oye)))for(let k=0;k<3;k++){const u=(E.t*.8+k/3)%1,m=E.sel?E.openA*.62:0;gl.depthMask(false);onda([30+26*m,-30-56*m,34+62*m+(1-u)*65],'z',5+(1-u)*20,.7*u);gl.depthMask(true)}
+ // aro que señala las piezas muy chicas al abrirlas
+ if(E.sel==='motores'||E.sel==='micro'||E.sel==='sensores'){gl.disable(gl.DEPTH_TEST);for(const it of items){if(!(it.part===E.sel&&(it.vib&&it.col===C.metal||(E.sel!=='motores'&&it.col===C.pcb2||it.part==='micro'&&it.col===C.pcb))))continue;
+  const c=V.add(it.centro,V.mul(it.ex,E.openA*.62)),n=it.vib?'x':'z',r=(it.vib?9:11)+Math.sin(E.t*4)*1.2;onda(c,n,r,.9)}gl.enable(gl.DEPTH_TEST)}
+ // líneas de medidas
+ if(E.medidas){gl.disable(gl.DEPTH_TEST);for(const m of cotas()){barra(m.a,m.b,.8,[.1,.1,.12],1,.9);bola(m.a,2.4,[.1,.1,.12]);bola(m.b,2.4,[.1,.1,.12])}gl.enable(gl.DEPTH_TEST)}
+}
+const cotas=()=>[{a:[-90,62,42],b:[90,62,42],t:'180 mm'},{a:[104,-45,42],b:[104,45,42],t:'90 mm'},{a:[104,-56,-47],b:[104,-56,42],t:'88 mm'}];
+
+// ---------- etiquetas con línea guía ----------
+const svg=$('#etqs');
+function proy(p){const m=VPm,x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return[(x/w*.5+.5)*canvas.clientWidth,(.5-y/w*.5)*canvas.clientHeight]}
+const ANCLA={cerebro:i=>i.part==='cerebro',bateria:i=>i.part==='bateria'&&!i.cable,camara:i=>i.part==='camara',micro:i=>i.part==='micro',parlante:i=>i.part==='parlante'&&i.centro[0]>0,motores:i=>i.vib&&i.centro[0]>0,sensores:i=>i.part==='sensores'&&i.centro[2]>27,pantallas:i=>i.part==='pantallas'&&i.centro[0]>0,carcasa:i=>i.carc&&i.ex[2]>100};
+function etiquetas(){
+ let h='';const W=canvas.clientWidth,H=canvas.clientHeight;
+ if(E.medidas)for(const m of cotas()){const[x,y]=proy(V.lerp(m.a,m.b,.5));h+=`<text x="${x}" y="${y-8}" text-anchor="middle">${m.t}</text>`}
+ if(E.exploA>.7&&E.modo==='explo'){
+  const pts=PARTES.map(p=>{const it=items.find(ANCLA[p.id]);return{n:p.n,q:proy(V.add(it.centro,V.mul(it.ex,E.exploA)))}}).sort((a,b)=>a.q[1]-b.q[1]);
+  const med=pts.map(p=>p.q[0]).sort((a,b)=>a-b)[4];
+  for(const lado of[-1,1]){let ult=64;const g=pts.filter(p=>lado<0?p.q[0]<=med:p.q[0]>med);
+   for(const p of g){const y=Math.min(H-110,Math.max(ult+26,p.q[1]));ult=y;const x=lado<0?14:W-14,fin=lado<0?x+p.n.length*7.6+6:x-p.n.length*7.6-6;
+    h+=`<line x1="${p.q[0]}" y1="${p.q[1]}" x2="${fin}" y2="${y-4}"/><circle cx="${p.q[0]}" cy="${p.q[1]}" r="3.5"/><text x="${x}" y="${y}" text-anchor="${lado<0?'start':'end'}">${p.n}</text>`}}}
+ svg.innerHTML=h}
+
+// ---------- paneles ----------
+const tag=t=>`<span class="tag ${t}">${t==='ficha'?'FICHA':t==='est'?'ESTIMADO':'DISEÑO'}</span>`;
+const cont=$('#cont');
+function panel(){
+ const pot=potencia(modoE(),{habla:hablando(),vibra:vibrando()});let h='';
+ if(E.tab==='parte'){const p=PARTES.find(p=>p.id===E.sel);
+  if(!p)h=`<h3>Gafas Colorado Inteligente</h3><div class="sub">Un prototipo propuesto: todavía no está armado ni probado.</div>
+  <p>Te muestran la trivia, te hablan y respondés con la mano.</p><h4>Probá</h4><p>Tocá una parte a la izquierda para abrirla, o mirá el recorrido. En «Mis ojos» podés responder tocando una opción.</p>
+  <h4>Modo de imagen</h4><p><button data-imagen="1" class="${E.inmersivo?'on':''}">Inmersivo</button> <button data-imagen="0" class="${E.inmersivo?'':'on'}">Mixto (aula + trivia)</button></p>
+  <div class="nota"><b>¿Realidad aumentada o virtual?</b> Reemplazar todo lo que ves es <b>realidad virtual</b>. La <b>realidad aumentada</b> agrega cosas sobre lo que ves. Este diseño hace las dos: «Inmersivo» es virtual; «Mixto» muestra el aula con la cámara y suma la trivia.</div>
+  <h4>Datos rápidos</h4><table><tr><td>Peso total</td><td>≈ ${num(PESO_TOTAL,0)} g</td></tr><tr><td>Autonomía jugando</td><td>≈ ${horas(autonomiaH(PROM_JUEGO))}</td></tr><tr><td>Consumo promedio jugando</td><td>≈ ${num(PROM_JUEGO)} W</td></tr></table>
+  <h4>Historia: de dónde salen las preguntas</h4><p style="font-size:12.5px">Wikipedia en español, «El Colorado (Formosa)», y el portal formosa.gob.ar. Verificalas con una fuente local antes de presentar.</p>`;
+  else h=`<h3>${p.ico} ${p.n}</h3><div class="sub">${p.sub}</div><h4>Qué hace</h4><p>${p.que}</p><h4>Cómo lo hace</h4><p>${p.como}</p><h4>Datos</h4><table>${p.d.map(f=>`<tr><td>${f[0]}</td><td>${f[1]}</td></tr>`).join('')}</table><div class="nota"><b>Tené en cuenta:</b> ${p.ojo}</div><p style="margin-top:10px"><button data-cerrar="1">Cerrar la parte</button></p>`}
+ if(E.tab==='consumo'){const max=CONSUMO[0].juego;
+  h=`<h3>Consumo ahora</h3><div class="grande">${num(pot.bat,2)} W</div><div class="sub">sale de la batería (${num(pot.bat/BAT.V,2)} A a 3,7 V). Incluye la pérdida del elevador: rinde ${BAT.efic*100} % (estimado).</div>`+
+  CONSUMO.map((c,i)=>`<div class="cons"><div><span>${c.n}${tag(c.t)}</span><b>${num(pot.partes[i],pot.partes[i]<.1&&pot.partes[i]>0?3:2)} W</b></div><div class="med"><i style="width:${pot.partes[i]/max*100}%"></i></div></div>`).join('')+
+  `<div class="nota">Promedio jugando: <b>${num(PROM_JUEGO,2)} W</b> (voz 40 % del tiempo, vibración 3 %). No incluye la placa controladora de las pantallas, así que al armarlo va a consumir más. La placa puede pedir más en momentos de mucho trabajo: la ficha aconseja prever hasta 2,5 A a 5 V.</div>`}
+ if(E.tab==='bateria')h=`<h3>Batería</h3><div class="grande">${num(E.bat,0)} %</div><div id="mbat"><i style="width:${E.bat}%;${E.bat<20?'background:#b3261e':''}"></i></div>
+  <table><tr><td>Carga que queda</td><td>${num(BAT.mAh*E.bat/100,0)} mAh</td></tr><tr><td>Capacidad${tag('ficha')}</td><td>5000 mAh · 18,5 Wh</td></tr><tr><td>Energía aprovechable (85 %)${tag('est')}</td><td>${num(BAT.Wh*BAT.util)} Wh</td></tr><tr><td>Autonomía jugando</td><td>${horas(autonomiaH(PROM_JUEGO))}</td></tr><tr><td>Autonomía en espera</td><td>${horas(autonomiaH(PROM_ESPERA))}</td></tr><tr><td>Te queda jugando</td><td>${horas(autonomiaH(PROM_JUEGO)*E.bat/100)}</td></tr></table>
+  <h4>La cuenta</h4><p>${num(BAT.Wh*BAT.util)} Wh ÷ ${num(PROM_JUEGO,2)} W = ${num(autonomiaH(PROM_JUEGO),2)} horas</p>
+  <h4>Simular el paso del tiempo</h4><p>${[[1,'Real'],[60,'1 s = 1 min'],[600,'1 s = 10 min']].map(([v,n])=>`<button data-acel="${v}" class="${E.acel===v?'on':''}">${n}</button>`).join(' ')} <button data-carga="1">Recargar</button></p>
+  <div class="nota">Son cuentas de diseño, sin la placa controladora de las pantallas. La autonomía real se mide con el prototipo armado.</div>`;
+ if(E.tab==='peso')h=`<h3>Peso</h3><div class="grande">≈ ${num(PESO_TOTAL,0)} g</div><div class="sub">La batería atrás (83 g) hace de contrapeso.</div><table>${PESOS.map(p=>`<tr><td>${p[0]}${tag(p[2])}</td><td>${num(p[1],p[1]%1?1:0)} g</td></tr>`).join('')}</table><div class="nota">Pesá cada pieza con una balanza cuando la tengas y reemplazá los estimados.</div>`;
+ if(E.tab==='medidas')h=`<h3>Medidas</h3><div class="sub">Con el botón «📏 Medidas» ves las cotas del visor en 3D.</div><table>${MEDIDAS.map(m=>`<tr><td>${m[0]}${tag(m[2])}</td><td>${m[1]}</td></tr>`).join('')}</table><div class="nota">«Diseño» es la medida que proponemos para este modelo. Las correas son regulables.</div>`;
+ if(h!==panel.ult){const t=document.createElement('div');t.innerHTML=h;actualizar(cont,t);panel.ult=h}
+}
+// cambia solo lo que cambió, así los botones no se reemplazan mientras los tocás
+function actualizar(a,b){const x=a.childNodes,y=[...b.childNodes];
+ for(let i=0;i<y.length;i++){const n=y[i],v=x[i];
+  if(!v){a.appendChild(n);continue}
+  if(v.nodeName!==n.nodeName){a.replaceChild(n,v);continue}
+  if(n.nodeType!==1){if(v.nodeValue!==n.nodeValue)v.nodeValue=n.nodeValue;continue}
+  for(const at of[...v.attributes])if(!n.hasAttribute(at.name))v.removeAttribute(at.name);
+  for(const at of n.attributes)if(v.getAttribute(at.name)!==at.value)v.setAttribute(at.name,at.value);
+  actualizar(v,n)}
+ while(x.length>y.length)a.removeChild(a.lastChild)}
+cont.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.acel)E.acel=+d.acel;if(d.carga)E.bat=100;if(d.imagen!==undefined)E.inmersivo=d.imagen==='1';if(d.cerrar)abrir(null);panel()});
+function tab(t){E.tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));cont.scrollTop=0;panel()}
+
+// ---------- controles ----------
+const nav=$('#izq');
+for(const p of PARTES){const b=document.createElement('button');b.dataset.p=p.id;b.innerHTML=`<span>${p.ico}</span>${p.n}`;b.onclick=()=>abrir(E.sel===p.id?null:p.id);nav.appendChild(b)}
+function marcarParte(){$$('#izq button').forEach(b=>b.classList.toggle('on',b.dataset.p===E.sel))}
+function abrir(id){if(E.ojos)ojos(false);if(id&&E.modo!=='armado')modo('armado');E.sel=id;E.openA=0;marcarParte();irA(id?FOCO[id]:VISTAS.tres);tab('parte')}
+function modo(m){if(E.ojos)ojos(false);E.modo=m;if(m!=='armado'){E.sel=null;marcarParte();panel()}
+ $$('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#cExplo').hidden=m!=='explo';$('#cCorte').hidden=m!=='corte';
+ if(m==='explo')irA([1.2,.3,790,[0,0,-85]]);else if(m==='corte')ejeCorte(E.eje);else irA(VISTAS.tres)}
+function ejeCorte(k){E.eje=k;$$('[data-eje]').forEach(b=>b.classList.toggle('on',+b.dataset.eje===k));E.corte=[.67,.52,.9][k];$('#rCorte').value=E.corte*100;irA([[1.42,.16,600,[0,0,-85]],[.75,.85,600,[0,0,-70]],[.35,.2,470,[0,0,-20]]][k])}
+function ojos(v){E.ojos=v;$('#escena').classList.toggle('ojos',v);$('[data-c=ojos]').classList.toggle('on',v)}
+$$('[data-m]').forEach(b=>b.onclick=()=>modo(b.dataset.m));
+$$('[data-eje]').forEach(b=>b.onclick=()=>ejeCorte(+b.dataset.eje));
+$('#rExplo').oninput=e=>E.explo=e.target.value/100;$('#rCorte').oninput=e=>E.corte=e.target.value/100;
+$$('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='ojos')return ojos(!E.ojos);ojos(false);const v=VISTAS[c].slice();if(E.modo==='explo')v[2]*=1.08;irA(v)});
+$('#pip').onclick=()=>{if(!E.ojos)ojos(true)};
+$('#bMed').onclick=e=>{E.medidas=!E.medidas;e.currentTarget.classList.toggle('on',E.medidas);if(E.medidas){tab('medidas');if(E.modo!=='armado')modo('armado')}};
+$('#bGira').onclick=e=>{E.gira=!E.gira;e.currentTarget.classList.toggle('on',E.gira)};
+$$('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function power(v){if(v&&E.bat<=0){E.bat=100;E.acel=1}E.on=v;const b=$('#bPower');b.classList.toggle('on',v);b.textContent=v?'⏻ Encendidas':'⏻ Apagadas';if(v)fase('pregunta');else callar();panel()}
+$('#bPower').onclick=()=>power(!E.on);
+$('#bVoz').onclick=e=>{E.voz=!E.voz;e.currentTarget.classList.toggle('on',E.voz);e.currentTarget.textContent=E.voz?'🔊 Voz activada':'🔇 Activar voz';
+ if(E.voz){tono(880,.15);buscarVoz();if(tour.activo)decir(PASOS[tour.i].voz||PASOS[tour.i].p);else if(E.on)fase('pregunta')}else callar()};
+addEventListener('keydown',e=>{if(!$('#costos').hidden){if(e.key==='Escape')verCostos(false);return}if(['1','2','3'].includes(e.key)&&!tour.activo)responder(+e.key-1);if(e.key==='Escape'){if(tour.activo)finTour();else if(E.ojos)ojos(false);else abrir(null)}});
+// órbita y zoom
+const ptrs=new Map();let pinch=0;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(tour.activo)pausar(true)});
+canvas.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const a=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===2){const[p,q]=[...ptrs.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinch)META.dist=CAM.dist=Math.min(1400,Math.max(180,CAM.dist*pinch/d));pinch=d;return}
+ META.yaw=CAM.yaw-=(e.clientX-a[0])*.0075;META.pit=CAM.pit=Math.max(-1.35,Math.min(1.5,CAM.pit+(e.clientY-a[1])*.0065));META.dist=CAM.dist;META.obj=[...CAM.obj]});
+for(const n of['pointerup','pointercancel'])canvas.addEventListener(n,e=>{ptrs.delete(e.pointerId);pinch=0});
+canvas.addEventListener('wheel',e=>{e.preventDefault();META.dist=Math.min(1400,Math.max(180,META.dist*Math.exp(e.deltaY*.001)))},{passive:false});
+
+// ---------- recorrido automático ----------
+const tour={activo:false,i:0,t:0,pausa:false,auto:false};
+const PASOS=[
+ {h:'1 · Te ponés las gafas',p:'Las encendés y arranca la trivia. Vas a ver el camino completo: cómo entra la información, cómo se procesa y cómo te responden.',cam:VISTAS.tres,f:'pregunta',rutas:['energia'],btn:'[data-c=tres]'},
+ {h:'2 · La batería da energía',p:'Desde atrás de la cabeza, la energía viaja por el cable hasta la placa. Los puntos amarillos muestran ese camino.',cam:[1.75,.38,680,[0,0,-95]],rutas:['energia'],btn:'[data-p=bateria]'},
+ {h:'3 · Entra: tu cabeza se mueve',p:'El sensor de movimiento avisa hacia dónde mirás y la escena se mueve con vos. El sensor de distancia mide qué hay delante.',cam:[.5,.18,430,[0,-8,20]],rutas:['sensores','tof'],sel:'sensores',btn:'[data-p=sensores]'},
+ {h:'4 · Entra: la cámara ve tu mano',p:'La cámara toma imágenes. Las líneas celestes marcan su campo de visión y los datos van hacia la placa.',cam:[1.12,.2,610,[0,-26,20]],rutas:['camara'],mano:1,fov:1,f:'pregunta',btn:'[data-p=camara]'},
+ {h:'5 · Entra: el micrófono te escucha',p:'Si preferís hablar, decís «opción dos». El micrófono convierte tu voz en datos.',cam:[.7,.05,470,[15,-20,25]],rutas:['micro'],oye:1,btn:'[data-p=micro]'},
+ {h:'6 · Procesa: la inteligencia artificial',p:'En la placa, un modelo ubica 21 puntos de tu mano y otro pasa tu voz a texto. Después el programa compara tu elección con la respuesta guardada.',cam:[.35,.2,360,[-22,0,24]],rutas:['camara','micro','sensores'],sel:'cerebro',btn:'[data-p=cerebro]'},
+ {h:'7 · Sale: ves la pregunta',p:'La placa manda la imagen a las dos pantallas. Cada lente la agranda para tu ojo. Eso es lo que muestra el recuadro.',cam:[2.65,.26,470,[0,0,-5]],rutas:['pantI','pantD'],sel:'pantallas',f:'pregunta',btn:'[data-p=pantallas]'},
+ {h:'8 · Sale: las gafas hablan',p:'Los parlantes leen la pregunta y las tres opciones. Activá la voz para escucharlo.',cam:[1.15,.2,720,[0,-15,-80]],rutas:['parlI','parlD'],ondas:1,f:'pregunta',btn:'[data-p=parlante]'},
+ {h:'9 · Respondés con un gesto',p:'Mostrás dos dedos y mantenés la mano. La cámara lo ve, la IA reconoce el gesto y marca la opción 2.',cam:[1.12,.2,610,[0,-26,20]],rutas:['camara'],mano:1,f:'gesto',btn:'[data-c=tres]'},
+ {h:'10 · Respuesta completa',p:'¡Correcto! Se pinta de verde, vibra una vez y los parlantes te explican por qué. Así aprendés historia local.',cam:[.62,.28,660,[0,-20,-45]],rutas:['pantI','pantD','parlI','parlD','vibI','vibD'],mano:1,ondas:1,f:'respuesta',btn:'[data-c=tres]'},
+ {h:'11 · Que no se recaliente',p:'Mientras la placa trabaja, el ventilador gira y saca el calor. Después empieza otra pregunta y el ciclo se repite.',cam:[.55,.4,380,[-30,0,45]],rutas:[],sel:'motores',btn:'[data-p=motores]'},
+];
+const durPaso=s=>Math.max(9,s.p.split(' ').length*.42+3);
+const cur=$('#cursor');
+function irPaso(i){tour.i=i;tour.t=0;const s=PASOS[i];
+ E.sel=s.sel||null;E.openA=0;marcarParte();irA(s.cam);tab(E.sel?'parte':i===1?'bateria':'consumo');
+ J.i=0;if(s.f){if(s.f==='pregunta'){J.puntos=0;J.total=0;J.elegida=null}if(s.f==='gesto')J.elegida=1;if(s.f==='respuesta'){J.elegida=1;J.puntos=0;J.total=0}fase(s.f)}
+ $('#tour .paso').textContent=`Recorrido · paso ${i+1} de ${PASOS.length}`;$('#tour h3').textContent=s.h.replace(/^\d+ · /,'');$('#tour p').textContent=s.p;
+ decir(s.h.replace(/^\d+ · /,'')+'. '+s.p);
+ const b=$(s.btn);if(b&&innerWidth>820){const r=b.getBoundingClientRect();cur.style.display='block';cur.style.left=(r.left+r.width*.7)+'px';cur.style.top=(r.top+r.height*.55)+'px'}}
+function tiempoTour(dt){if(!tour.activo)return;const s=PASOS[tour.i];
+ // el juego queda quieto en la fase del paso
+ J.t+=dt;if(J.fase==='gesto')J.t=Math.min(J.t,DUR.gesto);if(J.fase==='pregunta'&&J.t>4.9)J.t=s.ondas?0:4.9;if(J.fase==='respuesta'&&J.t>3.9)J.t=s.ondas?1.2:4.5;
+ if(tour.pausa)return;tour.t+=dt;$('#tour .barra i').style.width=Math.min(100,tour.t/durPaso(s)*100)+'%';
+ const hablaAun=E.voz&&synth&&synth.speaking&&tour.t<durPaso(s)+14;
+ if(tour.t>=durPaso(s)&&!hablaAun){if(tour.i<PASOS.length-1)irPaso(tour.i+1);else if(tour.auto)irPaso(0);else finTour()}}
+function pausar(v){tour.pausa=v;$('[data-t=pausa]').textContent=v?'▶ Seguir':'⏸ Pausa';if(synth){v?synth.pause():synth.resume()}}
+function iniciarTour(auto=false){E.acel=1;if(E.bat<10)E.bat=100;if(!E.on)power(true);if(E.ojos)ojos(false);if(E.modo!=='armado')modo('armado');E.medidas=false;$('#bMed').classList.remove('on');
+ tour.activo=true;tour.auto=auto;tour.pausa=false;$('#tour').style.display='block';$('#vistas').style.visibility='visible';$('#bTour').classList.add('on');$('#bTour').textContent='■ Salir del recorrido';pausar(false);irPaso(0)}
+function finTour(){tour.activo=false;callar();synth&&synth.resume();cur.style.display='none';$('#tour').style.display='none';$('#bTour').classList.remove('on');$('#bTour').textContent='▶ Recorrido: cómo funciona';E.sel=null;marcarParte();irA(VISTAS.tres);tab('parte');J.puntos=0;J.total=0;fase('pregunta')}
+$('#bTour').onclick=()=>tour.activo?finTour():iniciarTour();
+$$('#tour button').forEach(b=>b.onclick=()=>{const k=b.dataset.t;if(k==='salir')finTour();if(k==='pausa')pausar(!tour.pausa);if(k==='sig'){pausar(false);irPaso((tour.i+1)%PASOS.length)}if(k==='ant'){pausar(false);irPaso(Math.max(0,tour.i-1))}});
+// si nadie toca nada por 60 s, el recorrido arranca solo; al tocar, te devuelve el control
+let quieto=0;
+for(const n of['pointerdown','wheel','keydown'])addEventListener(n,e=>{quieto=0;if(tour.activo&&tour.auto&&!e.target.closest?.('#tour,#bVoz'))finTour()},{capture:true,passive:true});
+
+// ---------- bucle ----------
+let ant=performance.now(),giro=0,lento=0,calidad=1.75,reloj=0,cuadro=0;
+function bucle(ahora){
+ const real=(ahora-ant)/1000,dt=Math.min(.1,real);ant=ahora;E.t+=dt;cuadro++;
+ if(real>.04&&real<.5){if(++lento>90&&calidad>1){calidad=1;lento=0}}else lento=Math.max(0,lento-1);
+ quieto+=dt;if(quieto>60&&!tour.activo&&!E.ojos&&$('#costos').hidden)iniciarTour(true);
+ avanzarJuego(dt);tiempoTour(dt);animarMano(dt);
+ if(E.on){giro+=dt*14;const p=potencia('juego',{habla:hablando(),vibra:vibrando()});E.bat=Math.max(0,E.bat-p.bat*dt*E.acel/3600/(BAT.Wh*BAT.util)*100);if(E.bat<=0)power(false)}
+ const k=1-Math.exp(-dt*4.5);
+ CAM.yaw+=(META.yaw-CAM.yaw)*k;CAM.pit+=(META.pit-CAM.pit)*k;CAM.dist+=(META.dist-CAM.dist)*k;CAM.obj=V.lerp(CAM.obj,META.obj,k);
+ if(E.gira){CAM.yaw+=dt*.35;META.yaw+=dt*.35}
+ E.exploA+=((E.modo==='explo'?E.explo:0)-E.exploA)*k;E.openA+=((E.sel?1:0)-E.openA)*k;
+ dibujarPantalla(E.t);
+ if(R){if(!E.ojos){render();etiquetas()}}
+ reloj+=dt;if(reloj>.25){reloj=0;panel();
+  $('#estado').innerHTML=!E.on?'<b>Apagadas.</b> Encendelas para jugar.':`<b>${J.fase==='pregunta'?(hablando()?'🔊 Hablando':'👂 Esperando tu gesto'):J.fase==='gesto'?'✋ Reconociendo el gesto':'💬 Respondiendo'}</b>${vibrando()?' · 📳 vibra':''} · ${num(potencia('juego',{habla:hablando(),vibra:vibrando()}).bat)} W · 🔋 ${num(E.bat,0)} %`}
+ requestAnimationFrame(bucle)}
+fase('pregunta');panel();requestAnimationFrame(bucle);
+
+// ===== PANEL «¿CUÁNTO SALE?» =====
+const pesos=n=>'$ '+Math.round(n).toLocaleString('es-AR');
+const CS={vista:'todo',tengo:new Set()};
+try{JSON.parse(localStorage.getItem('gafas-tengo')||'[]').forEach(i=>CS.tengo.add(i))}catch(e){}
+const guardar=()=>{try{localStorage.setItem('gafas-tengo',JSON.stringify([...CS.tengo]))}catch(e){}};
+const TIPOS={P:['publicado','ficha'],U:['US$ convertido','diseño'],E:['estimado','est']};
+const todos=COSTOS.items.map((x,i)=>({i,cat:x[0],p:x[1],q:x[2],c:x[3],d:x[4],u:x[5],t:x[6],op:x[7],nota:x[8],tot:x[3]*x[5]}));
+const suma=(l,desc=true)=>l.reduce((a,x)=>a+(desc&&CS.tengo.has(x.i)?0:x.tot),0);
+function filas(lista){let h='',cat='';
+ for(const orden of['Electrónica','Carcasa','Herramientas','Servicios de IA']){const g=lista.filter(x=>x.cat===orden);if(!g.length)continue;
+  h+=`<tr class="cat"><th colspan="6">${orden}</th></tr>`;
+  for(const x of g){const tipo=x.u===0?(x.cat==='Herramientas'?['supuesto','diseño']:['gratis','ficha']):TIPOS[x.t];
+   h+=`<tr class="${CS.tengo.has(x.i)?'ya':''}"><td data-l="Pieza"><b>${x.p}</b>${x.nota?`<small>${x.nota}</small>`:''}</td><td data-l="Para qué sirve">${x.q}</td><td data-l="Cantidad">${x.c}</td><td data-l="Dónde">${x.d}</td><td data-l="Precio aprox." class="pr">${x.cat==='Servicios de IA'?'$ 0 por mes':pesos(x.tot)}${x.c>1?`<small>${pesos(x.u)} c/u</small>`:''}<span class="tag ${tipo[1]}">${tipo[0]}</span></td><td data-l="Ya lo tenemos"><input type="checkbox" id="tg${x.i}" data-tengo="${x.i}" aria-label="Ya tenemos: ${x.p}" ${CS.tengo.has(x.i)?'checked':''}></td></tr>`}}
+ return h}
+const CAB='<thead><tr><th>Pieza</th><th>Para qué sirve</th><th>Cant.</th><th>Dónde se consigue</th><th>Precio aprox.</th><th>Ya lo tenemos</th></tr></thead>';
+function pintarCostos(){
+ const nec=todos.filter(x=>!x.op),opc=todos.filter(x=>x.op),a=suma(nec),b=suma(opc),r=1+COSTOS.reserva;
+ $$('#costos [data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===CS.vista));
+ $('#cTot').innerHTML=CS.vista==='eco'?'':`<div><span>Imprescindible</span><b>${pesos(a)}</b></div><div><span>Opcional</span><b>${pesos(b)}</b></div><div class="fuerte"><span>Total</span><b>${pesos(a+b)}</b></div><div><span>Total + ${COSTOS.reserva*100} % de reserva</span><b>${pesos((a+b)*r)}</b></div><div><span>IA por mes (el juego)</span><b>$ 0</b></div>`;
+ let h='';
+ if(CS.vista==='eco'){const t=(l)=>l.reduce((s,x)=>s+x[4],0);
+  const tabla=l=>`<table class="ct"><thead><tr><th>Pieza</th><th>Para qué sirve</th><th>Cant.</th><th>Dónde se consigue</th><th>Precio aprox.</th></tr></thead><tbody>${l.map(x=>`<tr><td data-l="Pieza"><b>${x[0]}</b>${x[5]?`<small>${x[5]}</small>`:''}</td><td data-l="Para qué sirve">${x[1]}</td><td data-l="Cantidad">${x[2]}</td><td data-l="Dónde">${x[3]}</td><td data-l="Precio aprox." class="pr">${pesos(x[4])}</td></tr>`).join('')}</tbody></table>`;
+  h=`<div class="eco"><p><b>La idea:</b> un celular que ya tengan hace de pantalla, cámara, sensor y cerebro, dentro de un visor de cartón. <b>$ 0</b> si no falta nada, o hasta <b>${pesos(t(COSTOS.ecoCompras))}</b> si hay que comprar lo de la segunda tabla.</p><p class="nota">Necesita programar una aplicación web, que este simulador no incluye. El celular tiene que tener giroscopio y soportar el reconocimiento de manos: probalo antes de armar el visor. Se ve la cámara en modo mixto o un entorno virtual en pantalla dividida. Usalo sentado, en turnos cortos y con un docente.</p></div><h3>Con lo que ya tenemos o reciclamos</h3>${tabla(COSTOS.eco)}<h3>Comprar solo si falta</h3>${tabla(COSTOS.ecoCompras)}`}
+ else{
+  if(CS.vista!=='opc')h+=`<h3>Imprescindible <em>${pesos(a)}</em></h3><table class="ct">${CAB}<tbody>${filas(nec)}</tbody></table>`;
+  if(CS.vista!=='nec')h+=`<h3>Opcional <em>${pesos(b)}</em></h3><table class="ct">${CAB}<tbody>${filas(opc)}</tbody></table><p class="nota">IA paga, opcional: la API de Claude (de Anthropic) para redactar borradores de preguntas. Con 50 000 tokens de entrada y 50 000 de salida por mes en Haiku 5.5 son unos ${pesos(COSTOS.mensual)} (estimado, sin mínimos de carga de saldo, no incluido en el total). El juego no la necesita. Una persona tiene que verificar cada pregunta.</p>`;
+  h+=`<p class="nota"><b>Antes de comprar:</b> este presupuesto es para un prototipo. La placa base oficial no entra en el visor dibujado: para el diseño compacto hay que diseñar una placa propia, que no está cotizada. La placa controladora de pantallas tampoco está en las cuentas de consumo, peso ni espacio. No compres todo junto: primero confirmá que la placa, las pantallas y la alimentación funcionen en la mesa.</p>`}
+ h+='<p class="pie">Precios consultados el 26/11/2026, sin gastos de envío nacional. Dólar oficial $ 1.625 y dólar tarjeta $ 2.112,50. «Publicado» es el precio que mostraba la tienda, aunque algunos productos figuraban sin stock. «Estimado» no está confirmado por una tienda: pedí cotización. Los precios en US$ de Elemon no incluyen percepciones de IIBB.</p>';
+ $('#cCuerpo').innerHTML=h}
+function verCostos(v){const o=$('#costos');o.hidden=!v;$('#bCostos').classList.toggle('on',v);if(v){if(tour.activo)finTour();callar();pintarCostos();$('#cCerrar').focus()}else{quieto=0}}
+$('#bCostos').onclick=()=>verCostos($('#costos').hidden);
+$('#cCerrar').onclick=()=>verCostos(false);
+$$('#costos [data-v]').forEach(b=>b.onclick=()=>{CS.vista=b.dataset.v;pintarCostos();$('#cCuerpo').scrollTop=0});
+$('#cCuerpo').addEventListener('change',e=>{const k=e.target.dataset.tengo;if(k===undefined)return;e.target.checked?CS.tengo.add(+k):CS.tengo.delete(+k);guardar();
+ const y=$('#cCuerpo').scrollTop,id=e.target.id;pintarCostos();$('#cCuerpo').scrollTop=y;document.getElementById(id).focus({preventScroll:true})});
+</script>
+</body>
+</html>
